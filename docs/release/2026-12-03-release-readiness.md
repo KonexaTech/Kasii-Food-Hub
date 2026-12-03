@@ -19,10 +19,10 @@ Access protects the primary Kasii hostname and wildcard deployment hostnames. Th
 
 | Component | Exact source | Deployment |
 |---|---|---|
-| Kasii website and QA API | `15f300db74fe3f8d8803ebd080fe48a49957b1f5` | Pages `f8a80bdc-c7ed-4abf-9ca9-d7a449162afc`, deployment successful; API upload successful |
+| Kasii website and QA API | `da870f086f2bd1ed82b602ef9227a14dbf8707da` | Pages `925e6459-dcd5-4030-8ac7-1818521b5ec9`, deployment successful; API upload successful |
 | Signed Kasii Android wrapper | `3cf9f18c46006ad3c0970034e4fcb8dc382e9911` | Version 1001, `za.co.kasiifoodhub.beta`; loads the private website above |
-| Existing Delivery website | `bb5b9ec259cc07066cd2d8689556ef2790afcada` | Existing Pages deployment `261ebbbe-758a-4629-ab58-53a024275199`; unchanged |
-| Proposed Delivery adapter | `803e8ec98afaccdff2c482175d13c8b62c14b328` | Draft PR 55; not deployed |
+| Delivery website/API | `f8a9ce14f6e745f4d836ddf1ef9ab25cda6c256f` | Pages deployment `6c0bf3be-6e1b-4d1d-8405-4e91a6499e48`, successful |
+| Prior Delivery deployment, preserved in history | `bb5b9ec259cc07066cd2d8689556ef2790afcada` | `261ebbbe-758a-4629-ab58-53a024275199` |
 
 Documentation/evidence commits after the Kasii application commit do not change the deployed source markers.
 
@@ -38,7 +38,7 @@ Delivery had seven existing Kota jobs: one assigned and six searching when inspe
 
 - `npm run check`: 75 tests passed. Includes PostgreSQL-compatible database tests for quotation persistence, price/weight/customization calculation, stock, RLS, ownership and idempotency. Five guest/security tests also passed in a focused run after request-boundary changes.
 - Browser fixtures: 11 cases verified across the full run and focused reruns. Guest lost-acknowledgement/reload recovery and owner packaging/hours edits passed. The latest complete browser run passed all eleven cases. Earlier selector ambiguities and an owner-settings loading race were repaired. Auth/API responses in these UI checks were explicitly mocked.
-- Delivery candidate: 133 tests passed and lint passed, including existing Kota/dispatch/API/database checks and new private Kasii transport/readiness tests.
+- Delivery: 134 tests passed and lint passed, including existing Kota/dispatch/API/database checks and new private Kasii transport/readiness tests.
 - Real Neon: 10 checks passed using local server handlers, the restricted application role and real QA tables. These prove quotation, checkout, retry, guest isolation, tracking reads, catering/booking persistence and synthetic provenance at the database/server-code layer. See `evidence/2026-12-03-live-neon-components.json`. Hosted HTTP, Access login and provider authentication were not exercised.
 - Android: release compilation succeeded; pinned certificate, APK v2 signature, minimum SDK 26, private URL and actual packaged icon pixels verified. APK SHA256 `9a96385e055b499c2d96c80cb138fa2c04e2eb6f7cbeb8e989839256398a5431`. No Firebase reference found in packaged DEX. See `evidence/2026-12-03-android-artifact.json`.
 - Password-reset requests for the newly created identities returned HTTP200. Mail receipt, email verification and completed resets are unobserved.
@@ -50,7 +50,7 @@ Delivery had seven existing Kota jobs: one assigned and six searching when inspe
 | Guest/customer ordering and authoritative checkout | Local browser/database tests and real Neon components | Hosted acceptance open |
 | Owner acceptance/preparation/delay/rejection | Existing status tests and owner settings tests | Live owner authentication/workflow open |
 | Collection completion | Code encryption, expiry, five-attempt lockout, renewal and verified completion tested under RLS | Live completion open |
-| Automatic accepted-order transfer | Atomic accepted-order queue, leased retry and lost-ack recovery tested under restricted role | Private transport, scheduler and live activation open |
+| Automatic accepted-order transfer | Atomic accepted-order queue, leased retry and lost-ack recovery tested under restricted role | Private transport verified; scheduler and live activation open |
 | Motorcycle offers, acceptance, capacity and GPS | Existing Delivery automation tests | Live Kasii integration open |
 | Secure pickup verification | Delivery proof engine, readiness guard and owner-only Kasii code retrieval tested | Hosted courier journey open |
 | Secure customer delivery verification | Customer-only Kasii proof retrieval integrated and role-tested | Hosted courier journey open |
@@ -102,4 +102,22 @@ Hosted evidence: `evidence/2026-12-03-hosted-guest-acceptance.json` records14 pa
 
 A hosted early-click race was reproduced and repaired: the QA loader disables original controls until the customer module and its dependencies are ready, while preserving the checkout recovery lock. All11 browser cases pass, including an explicit delayed-module test.
 
-Remaining software/infrastructure work includes road-route accuracy (current quotes are explicitly straight-line estimates), secure private Kasii-to-Delivery transport/credentials, scheduler activation, confirmed courier cancellation/rejection recovery, stock-release reconciliation, live driver notifications/location synchronization, remaining support workflows and an evidenced full acceptance inventory. Dispatch remains disabled. These are not represented as merely physical testing tasks.
+Remaining software/infrastructure work includes road-route accuracy (current quotes are explicitly straight-line estimates), scheduler/dispatch activation, confirmed courier cancellation/rejection recovery, live driver notifications/location synchronization, remaining support workflows and an evidenced full acceptance inventory. Dispatch remains disabled. These are not represented as merely physical testing tasks.
+
+## Current final checkpoint: source transport, stock and authorization
+
+Current deployed Kasii application source is `da870f086f2bd1ed82b602ef9227a14dbf8707da`, Pages deployment `925e6459-dcd5-4030-8ac7-1818521b5ec9`; the API marker matches. The14 hosted guest/download checks passed again using the same saved order. Current Delivery source is `f8a9ce14f6e745f4d836ddf1ef9ab25cda6c256f`, deployment `6c0bf3be-6e1b-4d1d-8405-4e91a6499e48`, successful.
+
+The founder explicitly approved the path-specific token grants and both credential destinations after automatic review initially rejected each secret transfer. The grants cover only `/v1/delivery/jobs`, `/v1/delivery/source-verification` and `/v1/delivery/source-tracking`. Access application `5fad86bc-c124-45c3-ab91-9831472ef354` retains founder access; the dashboard remains owner-only. The token retains its original4December08:28:44UTC expiry. Newly generated Kasii-only credentials were stored in `KASII_STAGING_SOURCE_CREDENTIALS` and the private `KASII_API` service binding in the existing Konexa staging project. Five counterpart secrets were stored in the Kasii API Worker. Existing Kota credentials, Delivery PIN secret, database and guest-session secrets were preserved. No secret values are present in this report.
+
+Runtime Kasii overrides now enable authenticated source lookup and signed callbacks, with `DELIVERY_SERVICE_URL` pointing to the existing private Delivery hostname. **Dispatch remains OFF and no scheduler is configured.** Repository defaults stay fail-closed. The application HMAC remains required in addition to Access. Hosted source transport passed6 checks, including three authenticated private-source404 responses and dashboard denial; see `evidence/2026-12-03-hosted-source-transport.json`. No courier job was created.
+
+The first Delivery upload failed because the CLI emitted a multipart artifact that was submitted as raw JavaScript. Parsing and uploading its actual module repaired the deploy failure. A hosted probe then exposed retryable503 responses for missing source orders; the Kasii-only classifier now returns404/409 while preserving Kota behaviour. The repaired Delivery suite passed134 tests and lint.
+
+Migration018 succeeded as two statements on the dedicated Kasii QA branch. Rejected authoritative checkout orders return their reserved stock exactly once; quoted delivery orders already queued for dispatch remain blocked from rejection until confirmed courier cancellation exists. The focused3-case database run and full75-case Kasii suite pass. No existing pending order was rejected or restocked by deployment.
+
+Read-only preservation check: Kasii has2 pending synthetic orders,0 genuine orders,0 genuine commissions and0 queued jobs. Delivery retains the seven existing Kota jobs (1assigned,6searching), with0Kasii jobs. Counts do not constitute a full live Kota regression.
+
+The isolated owner, administrator and motorcycle-driver test identities exist and currently have `emailVerified=false`. The available managed account-creation API creates users without passwords. No email flags, password hashes or managed Auth rows were altered to bypass verification. The founder has authorized arbitrary isolated test accounts, but a controlled test inbox or supported authenticated provisioning capability is still needed for real owner/driver sessions. No personal founder account is required for this test.
+
+Current evidence totals: Kasii75 automated tests; Konexa134 automated tests plus lint;11 browser fixture tests;14 hosted guest/download checks;6 hosted source transport checks;10 earlier real-Neon component checks. These scopes overlap and must not be summed into a readiness percentage. The full authenticated restaurant-to-driver journey and physical Android installation/upgrade are still unverified. **96% is not certified; beta remains NO GO.**

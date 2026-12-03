@@ -1,0 +1,42 @@
+{
+  "at": "2026-12-03T15:05:36.236Z",
+  "scope": "Hosted source transport and denial checks only; no delivery job created",
+  "checks": [
+    {
+      "name": "Approved token reaches only source API application",
+      "status": "PASS"
+    },
+    {
+      "name": "Authenticated source lookup refuses nonexistent synthetic order: /v1/delivery/jobs",
+      "status": "PASS",
+      "httpStatus": 404,
+      "response": {
+        "error": "source_order_not_found"
+      }
+    },
+    {
+      "name": "Authenticated source lookup refuses nonexistent synthetic order: /v1/delivery/source-verification",
+      "status": "PASS",
+      "httpStatus": 404,
+      "response": {
+        "error": "source_order_not_found"
+      }
+    },
+    {
+      "name": "Authenticated source lookup refuses nonexistent synthetic order: /v1/delivery/source-tracking",
+      "status": "PASS",
+      "httpStatus": 404,
+      "response": {
+        "error": "source_order_not_found"
+      }
+    },
+    {
+      "name": "Access token does not bypass source HMAC authentication",
+      "status": "PASS"
+    },
+    {
+      "name": "Test service token cannot open Konexa dashboard",
+      "status": "PASS"
+    }
+  ]
+}

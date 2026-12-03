@@ -1,0 +1,21 @@
+{
+  "status": "APPLIED_WITH_EXPLICIT_FOUNDER_APPROVAL",
+  "purpose": "Temporary synthetic Kasii-to-Konexa hosted integration acceptance",
+  "host": "konexa-delivery-private-staging.pages.dev",
+  "paths": [
+    "/v1/delivery/jobs",
+    "/v1/delivery/source-verification",
+    "/v1/delivery/source-tracking"
+  ],
+  "serviceTokenId": "a8015f1a-9652-429c-bf67-241332fcbb37",
+  "existingTokenExpiry": "2026-12-04T08:28:44Z",
+  "ownerEmail": "siboniisozulu@gmail.com",
+  "preserveOwnerAccess": true,
+  "publicBypass": false,
+  "browserDashboardAccess": false,
+  "additionalApplicationHmacRequired": true,
+  "preserveExistingKotaCredentialsAndPinKey": true,
+  "doNotActivateFinancialOrProductionFlows": true,
+  "rollback": "Remove only the new path-specific service-token grants; retain owner policies and existing source configuration.",
+  "accessApplicationId": "5fad86bc-c124-45c3-ab91-9831472ef354"
+}

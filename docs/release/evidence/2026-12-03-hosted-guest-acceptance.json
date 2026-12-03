@@ -1,12 +1,12 @@
 {
-  "at": "2026-12-03T14:43:02.736Z",
+  "at": "2026-12-03T14:48:24.239Z",
   "scope": "Hosted guest HTTP acceptance in standard Chromium; owner/driver login and physical delivery not tested",
-  "sourceCommit": "08ca0fa15e75403af97d9a80e9fec85b02debcc8",
+  "sourceCommit": "da870f086f2bd1ed82b602ef9227a14dbf8707da",
   "checks": [
     {
       "name": "Hosted website and API source match",
       "status": "PASS",
-      "sourceCommit": "08ca0fa15e75403af97d9a80e9fec85b02debcc8"
+      "sourceCommit": "da870f086f2bd1ed82b602ef9227a14dbf8707da"
     },
     {
       "name": "Guest session issued through the hosted customer UI",

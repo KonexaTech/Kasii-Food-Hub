@@ -55,6 +55,12 @@ test('checkout persists server prices and weights, protects stock, rejects repla
   await assert.rejects(db.query('UPDATE kfh_menu_items SET price_cents=1 WHERE id=$1',[meal]),/Only an owned order|row-level security/);
   await db.exec('RESET ROLE');
   assert.equal((await db.query('SELECT price_cents FROM kfh_menu_items WHERE id=$1',[meal])).rows[0].price_cents,5000);
+  await db.exec("SET ROLE kfh_worker; SELECT set_config('app.current_subject','owner',false)");
+  await db.query("UPDATE kfh_orders SET status='rejected' WHERE id=$1",[placed.data.order.id]);
+  assert.equal((await db.query('SELECT stock_quantity FROM kfh_menu_items WHERE id=$1',[meal])).rows[0].stock_quantity,2,'rejection releases only the reserved meal quantity');
+  await db.query("UPDATE kfh_orders SET status='rejected' WHERE id=$1",[placed.data.order.id]);
+  assert.equal((await db.query('SELECT stock_quantity FROM kfh_menu_items WHERE id=$1',[meal])).rows[0].stock_quantity,2,'replayed rejection cannot double-restock');
+  await db.exec('RESET ROLE');
   const mealDetails={packageWeightGrams:900,stockQuantity:12,category:'traditional',photographUrl:'https://photos.example/meal.jpg',customizations:[]};
   assert.equal((await call('outsider','/api/owner/menu/'+meal+'/details',mealDetails,'PATCH')).status,404);
   assert.equal((await call('owner','/api/owner/menu/'+meal+'/details',mealDetails,'PATCH')).status,200);
