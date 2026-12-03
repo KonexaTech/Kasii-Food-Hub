@@ -1,0 +1,25 @@
+{
+  "application": "kasii",
+  "packageId": "za.co.kasiifoodhub.beta",
+  "sourceCommit": "3cf9f18c46006ad3c0970034e4fcb8dc382e9911",
+  "versionCode": 1001,
+  "minSdk": 26,
+  "privateUrl": "https://kasii-food-hub-neon-staging.pages.dev/",
+  "certificateSha256": "f629b343bbe013537fb9b475e592f6f5fe0a1c42c6e06b521e397e361d04e488",
+  "icon": {
+    "path": "icon.png",
+    "sha256": "8e2775c52a42dd1f6e2b232889f3530cc89997a657b63276a1f943add6aae411",
+    "background": "#ef5400",
+    "approval": "Founder authorized a new icon on 2026-12-03."
+  },
+  "signing": "PINNED_CERTIFICATE_VERIFIED",
+  "physicalInstallation": "NOT_TESTED",
+  "physicalUpgrade": "NOT_TESTED",
+  "apkSha256": "9a96385e055b499c2d96c80cb138fa2c04e2eb6f7cbeb8e989839256398a5431",
+  "bytes": 4058352,
+  "packagedIconEntries": [
+    "res/hc.png"
+  ],
+  "installed": "NOT_TESTED",
+  "upgrade": "NOT_TESTED"
+}

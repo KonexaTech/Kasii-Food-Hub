@@ -1,0 +1,51 @@
+{
+  "scope": "Real dedicated Neon QA database with local repository server handlers. Hosted HTTP, Cloudflare Access, Neon Auth login and delivery completion NOT_TESTED.",
+  "project": "polished-dew-44314985",
+  "branch": "br-sweet-voice-bd6rnmjd",
+  "recordedAt": "2026-12-03T10:20:50.664Z",
+  "checks": [
+    {
+      "name": "restricted QA database role",
+      "status": "PASS"
+    },
+    {
+      "name": "guest server-issued price/customization/weight quote",
+      "status": "PASS"
+    },
+    {
+      "name": "guest pickup checkout",
+      "status": "PASS"
+    },
+    {
+      "name": "same request returns original order",
+      "status": "PASS"
+    },
+    {
+      "name": "changed retry rejected",
+      "status": "PASS"
+    },
+    {
+      "name": "other guest cannot read order",
+      "status": "PASS"
+    },
+    {
+      "name": "own guest tracking is readable",
+      "status": "PASS"
+    },
+    {
+      "name": "catering request persisted",
+      "status": "PASS"
+    },
+    {
+      "name": "booking request persisted",
+      "status": "PASS"
+    },
+    {
+      "name": "synthetic provenance forced and no completion fabricated",
+      "status": "PASS"
+    }
+  ],
+  "orderId": "8e4a29ac-6988-40e2-b202-f687165d2015",
+  "quoteId": "61b29fdb-81b7-463a-af56-661e8bbd00a8",
+  "syntheticRecordsRetained": true
+}
