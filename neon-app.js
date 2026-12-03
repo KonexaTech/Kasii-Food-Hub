@@ -125,3 +125,6 @@ async function pollNotifications(){if(document.visibilityState!=="visible"||(rol
 showIdentity().then(pollNotifications).catch(()=>{});
 setInterval(pollNotifications,20000);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")pollNotifications()});
+
+bind('customerDeliveryCode',async()=>{const r=await api('/api/orders/'+encodeURIComponent(required('orderId','Order'))+'/delivery-code','POST',{});out('Delivery code: '+r.pin+'. Share it with the courier only when your meal arrives. Valid for 15 minutes.');});
+bind('ownerPickupCode',async()=>{const r=await api('/api/owner/orders/'+encodeURIComponent(required('orderId','Order'))+'/delivery-code','POST',{});out('Courier pickup code: '+r.pin+'. Share only when handing the meal to the assigned courier. Valid for 15 minutes.');});

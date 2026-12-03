@@ -5,6 +5,7 @@ import { Client } from "pg";
 import { assertNeonConnectionTarget } from "./neon-host.js";
 import { orderSubject } from './order-identity.js';
 import { issueGuestSession, verifiedGuestSubject } from './guest-session.js';
+import { drainDeliveryQueue } from './delivery-queue.js';
 
 // Neon-only API. Database credentials stay in Worker secrets.
 const json = (body, status = 200, headers = {}) =>
@@ -36,13 +37,22 @@ async function withDb(env, callback, request = null) {
     await client.connect();
     const subject = request ? await orderSubject(request, env) : null;
     await client.query("SELECT set_config('app.current_subject', $1, false)", [subject || ""]);
+    await client.query("SELECT set_config('app.delivery_service', 'off', false)");
     return await callback(client);
   }
   finally { await client.end().catch(() => {}); }
 }
 
+// This wrapper is used only by authenticated internal handlers and the scheduler.
+// Browser API requests always use the request-scoped wrapper above.
+async function withDeliveryDb(env,callback){return withDb(env,async db=>{
+  await db.query("SELECT set_config('app.delivery_service','on',false)");
+  return callback(db);
+});}
+
 export default {
-  async fetch(request, env) {
+  async scheduled(_event,env,ctx){ctx.waitUntil(drainDeliveryQueue(env,withDeliveryDb));},
+  async fetch(request, env, ctx) {
     const origin = request.headers.get("origin");
     const permittedOrigin = allowedOrigin(origin, env);
     const headers = permittedOrigin ? { "access-control-allow-origin": permittedOrigin, "vary": "Origin" } : {};
@@ -104,12 +114,14 @@ export default {
     }
     if (request.method === "GET" && path === "/health") return json({ status: "ok", service: "kasii-food-hub-api", database: "not_checked" }, 200, headers);
 
-    if(path === "/internal/delivery/events") return deliveryEvents(request, env, withDb);
-    if(path.startsWith("/internal/delivery/orders/")) return deliveryOrderLookup(request, env, withDb);
+    if(path === "/internal/delivery/events") return deliveryEvents(request, env, withDeliveryDb);
+    if(path.startsWith("/internal/delivery/orders/")) return deliveryOrderLookup(request, env, withDeliveryDb);
     if (!path.startsWith("/api/")) return json({ error: "Not found" }, 404, headers);
     try {
       const response = await neonApi(request, env, (environment, callback) => withDb(environment, callback, request));
       if (!response) return json({ error: "Not found" }, 404, headers);
+      if(response.ok && request.method==='PATCH' && /^\/api\/owner\/orders\/[a-f0-9-]+\/status$/.test(path) && ctx?.waitUntil)
+        ctx.waitUntil(drainDeliveryQueue(env,withDeliveryDb));
       const result = new Response(response.body, response);
       Object.entries(headers).forEach(([key, value]) => result.headers.set(key, value));
       return result;

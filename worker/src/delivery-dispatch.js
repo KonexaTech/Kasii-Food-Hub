@@ -1,10 +1,10 @@
+import {deliveryRequest} from './delivery-client.js';
 import {notifyDelivery} from './delivery-notifications.js';
 import {eligibleDeliverySnapshot} from './delivery-source-orders.js';
 const prefix='kfh',source='kasii',path='/v1/delivery/jobs';
 const json=(body,status=200)=>Response.json(body,{status,headers:{'cache-control':'no-store'}});
 const states=['searching','assigned','ready','collected','enroute','delivered','cancelled','failed'];
 const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
-const hex=value=>[...new Uint8Array(value)].map(x=>x.toString(16).padStart(2,'0')).join('');
 function config(env){
  if(env.DELIVERY_SOURCE_LOOKUP_ENABLED!=='true'||typeof env.DELIVERY_LOOKUP_TOKEN!=='string'||new TextEncoder().encode(env.DELIVERY_LOOKUP_TOKEN).length<32)return null;
  if(env.DELIVERY_DISPATCH_ENABLED!=='true'||typeof env.DELIVERY_INTAKE_SECRET!=='string'||new TextEncoder().encode(env.DELIVERY_INTAKE_SECRET).length<32)return null;
@@ -23,13 +23,9 @@ export async function dispatchDelivery(env,withDb,id,subject){
  const existing=await withDb(env,async db=>{if(!await participant(db,id,subject,true))return {denied:true};const row=(await db.query('SELECT job_id FROM '+prefix+'_delivery_dispatches WHERE order_id=$1',[id])).rows[0];return row?{delivery:await tracking(db,id)}:null;});
  if(existing?.denied)return json({error:'Order not found'},404);if(existing?.delivery)return json(existing);
  const eligible=await eligibleDeliverySnapshot(env,withDb,id);if(!eligible.ok)return eligible;
- const body=JSON.stringify({version:1,source_order_id:id}),timestamp=String(Math.floor(Date.now()/1000)),encode=x=>new TextEncoder().encode(x);
- const digest=hex(await crypto.subtle.digest('SHA-256',encode(body))),canonical=['konexa-delivery-v1','POST',path,source,timestamp,digest].join('\n');
- const key=await crypto.subtle.importKey('raw',encode(env.DELIVERY_INTAKE_SECRET),{name:'HMAC',hash:'SHA-256'},false,['sign']);
- const signature='v1='+hex(await crypto.subtle.sign('HMAC',key,encode(canonical)));
- const response=await fetch(origin+path,{method:'POST',redirect:'error',signal:AbortSignal.timeout(8000),headers:{'content-type':'application/json','x-konexa-source':source,'x-konexa-timestamp':timestamp,'x-konexa-signature':signature},body});
+ const response=await deliveryRequest(env,path,'konexa-delivery-v1',{version:1,source_order_id:id});
  if(![200,201].includes(response.status))return json({error:response.status===409?'Delivery source conflict; review required':'Delivery service unavailable; retry safely'},response.status===409?409:503);
- const result=await response.json();if(typeof result?.job_id!=='string'||!uuid.test(result.job_id)||!states.includes(result.status))return json({error:'Invalid delivery acknowledgement; retry safely'},502);
+ const result=response.body;if(typeof result?.job_id!=='string'||!uuid.test(result.job_id)||!states.includes(result.status))return json({error:'Invalid delivery acknowledgement; retry safely'},502);
  return await withDb(env,async db=>{await db.query('BEGIN');try{
   await db.query('SELECT id FROM '+prefix+'_orders WHERE id=$1 FOR UPDATE',[id]);
   if(!await participant(db,id,subject,true)){await db.query('ROLLBACK');return json({error:'Order not found'},404);}

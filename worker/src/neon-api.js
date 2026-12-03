@@ -1,3 +1,4 @@
+import {deliveryProof} from './delivery-proofs.js';
 import {dispatchDelivery,deliveryTracking,deliveryCapabilities} from './delivery-dispatch.js';
 import { isNeonAdmin } from "./neon-auth.js";
 import { isOwnerOnlyRoute } from "./role-policy.js";
@@ -33,6 +34,8 @@ export async function neonApi(request,env,withDb){
   if(['/api/owner/statements','/api/admin/financial-report','/api/admin/audit-events'].includes(path))return financialReports(request,env,withDb,subject,await isNeonAdmin(env,withDb,subject));
   const serviceResponse=await serviceRequests(request,env,withDb,subject);
   if(serviceResponse)return serviceResponse;
+  const proofRoute=/^\/api\/(owner\/)?orders\/([a-f0-9-]{36})\/delivery-code$/.exec(path);
+  if(method==='POST'&&proofRoute&&uuid.test(proofRoute[2]))return deliveryProof(env,withDb,proofRoute[2],subject,proofRoute[1]?'collection':'handover');
   if(method==='GET'&&path==='/api/delivery/capabilities')return json(deliveryCapabilities(env));
   const deliveryRoute=/^\/api\/(owner\/)?orders\/([a-f0-9-]{36})\/delivery$/.exec(path);
   if(deliveryRoute&&uuid.test(deliveryRoute[2])){if(method==='POST'&&deliveryRoute[1])return dispatchDelivery(env,withDb,deliveryRoute[2],subject);if(method==='GET'&&!deliveryRoute[1])return deliveryTracking(env,withDb,deliveryRoute[2],subject);return json({error:'Method not allowed'},405);}
@@ -120,6 +123,7 @@ export async function neonApi(request,env,withDb){
         if(!row){await db.query("ROLLBACK");return null;}
         if(row.checkout_quote_id&&row.status===body.status){await db.query('COMMIT');return true;}
         if(!(next[row.status]||[]).includes(body.status)||body.status==="ready_for_collection"&&row.fulfillment_type!=="pickup"&&!row.checkout_quote_id||body.status==="out_for_delivery"&&(row.fulfillment_type!=="delivery"||row.checkout_quote_id)||body.status==='completed'&&row.fulfillment_type==='delivery'&&row.checkout_quote_id){await db.query("ROLLBACK");return false;}
+        if(body.status==='rejected'&&(await db.query('SELECT order_id FROM kfh_delivery_queue WHERE order_id=$1',[row.id])).rows.length){await db.query('ROLLBACK');return {cancellationRequired:true};}
         let verified=false;
         if(body.status==='completed'&&row.checkout_quote_id&&row.fulfillment_type==='pickup'){
           const proof=await verifyCollection(db,env,row.id,body.verificationCode);
@@ -133,6 +137,7 @@ export async function neonApi(request,env,withDb){
         await db.query("COMMIT");return true;
       }catch(error){await db.query("ROLLBACK");throw error;}
     });
+    if(result?.cancellationRequired)return json({error:'Courier cancellation must be confirmed before rejecting an accepted delivery'},409);
     if(result?.verificationFailure)return json({error:result.verificationFailure.error},result.verificationFailure.status);
     return result===null?json({error:"Order not found"},404):result===false?json({error:"Invalid status transition"},409):json({ok:true});
   }
