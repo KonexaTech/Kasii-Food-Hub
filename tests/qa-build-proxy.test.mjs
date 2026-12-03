@@ -47,8 +47,8 @@ test('API health exposes only a valid public deployment source marker',async()=>
 test('separate QA build preserves production configuration and contains only app-specific public targets',async()=>{
  const root=await mkdtemp(join(tmpdir(),'konexa-qa-build-'));const actual=resolve('.');
  try{
-  for(const dir of ['scripts','staging','worker'])await mkdir(join(root,dir));
-  const files=['neon-customer.html','neon-owner.html','neon-admin.html','neon-password-reset.html','neon-reset-password.html','neon-app.js','menu-text.mjs','premium.css','icon.svg','manifest.json','app-config.js','staging/qa-targets.json','staging/qa-proxy.js','worker/wrangler.jsonc'];
+  for(const dir of ['scripts','staging','worker','assets/meals'])await mkdir(join(root,dir),{recursive:true});
+  const files=['neon-customer.html','neon-owner.html','neon-admin.html','neon-password-reset.html','neon-reset-password.html','neon-app.js','menu-text.mjs','marketplace-ui.js','premium.css','icon.svg','icon.png','assets/meals/meal-1.jpg','assets/meals/meal-2.jpg','assets/meals/meal-3.jpg','assets/meals/meal-4.jpg','manifest.json','app-config.js','staging/qa-targets.json','staging/qa-proxy.js','worker/wrangler.jsonc'];
   for(const file of files)await copyFile(join(actual,file),join(root,file));
   const before=await readFile(join(root,'app-config.js'),'utf8');
   const built=await buildQa(root,sourceCommit);

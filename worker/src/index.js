@@ -4,6 +4,8 @@ import { neonApi } from "./neon-api.js";
 import { Client } from "pg";
 import { assertNeonConnectionTarget } from "./neon-host.js";
 import { verifiedNeonSubject } from "./neon-auth.js";
+import { orderSubject } from './order-identity.js';
+import { issueGuestSession, verifiedGuestSubject } from './guest-session.js';
 
 // Neon-only API. Database credentials stay in Worker secrets.
 const json = (body, status = 200, headers = {}) =>
@@ -25,7 +27,7 @@ async function withDb(env, callback, request = null) {
   const client = new Client({ connectionString, connectionTimeoutMillis: 5000 });
   try {
     await client.connect();
-    const subject = request ? await verifiedNeonSubject(request, env) : null;
+    const subject = request ? await orderSubject(request, env) : null;
     await client.query("SELECT set_config('app.current_subject', $1, false)", [subject || ""]);
     return await callback(client);
   }
@@ -53,6 +55,17 @@ export default {
       }
     }
     if (env.NEON_ONLY_MODE !== "true") return json({ error: "Neon-only mode not configured" }, 503, headers);
+
+    if (path === '/api/guest-session' && request.method === 'POST') {
+      if (!permittedOrigin || request.headers.get('sec-fetch-site') === 'cross-site')
+        return json({error:'Same-origin request required'},403,headers);
+      try {
+        const existing = await verifiedGuestSubject(request, env);
+        if (existing) return json({guest:true},200,headers);
+        const session = await issueGuestSession(env);
+        return json({guest:true},201,{...headers,'set-cookie':session.cookie});
+      } catch { return json({error:'Guest checkout unavailable'},503,headers); }
+    }
 
     const workerOrigin = new URL(request.url).origin;
     const authBase = (env.NEON_AUTH_URL || env.NEON_AUTH_BASE_URL || "").replace(/\/$/, "");
