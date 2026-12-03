@@ -41,18 +41,19 @@ export function priceCart(items, menu) {
   });
   return {lines,subtotalCents,weightGrams};
 }
-export function deliveryQuote({pickup,destination,weightGrams,tariff}) {
+export function deliveryQuote({pickup,destination,weightGrams,tariff,roadRoute}) {
   if(!tariff || !['base_cents','per_km_cents','driver_base_cents','driver_per_km_cents'].every(k=>Number.isSafeInteger(tariff[k])&&tariff[k]>=0)||
       !positive(tariff.max_weight_grams)||!positive(tariff.max_distance_m)||typeof tariff.version!=='string'||!tariff.version)
     throw new CheckoutError('Delivery tariff is not configured');
   if(!positive(weightGrams)||weightGrams>tariff.max_weight_grams)throw new CheckoutError('Order exceeds motorcycle capacity');
-  const distanceMeters=gpsDistanceMeters(pickup,destination);
+  const distanceMeters=roadRoute?.distanceMeters??gpsDistanceMeters(pickup,destination);
+  if(!positive(distanceMeters))throw new CheckoutError('Invalid road distance');
   if(distanceMeters>tariff.max_distance_m)throw new CheckoutError('Destination is outside the configured delivery area');
   const feeCents=tariff.base_cents+Math.ceil(distanceMeters*tariff.per_km_cents/1000);
   const driverPayoutCents=tariff.driver_base_cents+Math.ceil(distanceMeters*tariff.driver_per_km_cents/1000);
   if(!Number.isSafeInteger(feeCents)||!Number.isSafeInteger(driverPayoutCents)||driverPayoutCents>feeCents)
     throw new CheckoutError('Invalid delivery tariff');
-  return {currency:'ZAR',vehicle:'motorcycle',distanceMeters,distanceMethod:'gps_straight_line_estimate',weightGrams,feeCents,driverPayoutCents,tariffVersion:tariff.version};
+  return {currency:'ZAR',vehicle:'motorcycle',distanceMeters,distanceMethod:roadRoute?'road_route_osrm':'gps_straight_line_estimate',...(roadRoute?{routeProvider:roadRoute.provider,routeObservedAt:roadRoute.observedAt}:{}),weightGrams,feeCents,driverPayoutCents,tariffVersion:tariff.version};
 }
 export function commissionCents(order) {
   return order?.status==='completed' && order.test_order===false && order.completion_verified===true && order.commission_eligible===true ? 300 : 0;

@@ -129,3 +129,5 @@ document.addEventListener("visibilitychange",()=>{if(document.visibilityState===
 
 bind('customerDeliveryCode',async()=>{const r=await api('/api/orders/'+encodeURIComponent(required('orderId','Order'))+'/delivery-code','POST',{});out('Delivery code: '+r.pin+'. Share it with the courier only when your meal arrives. Valid for 15 minutes.');});
 bind('ownerPickupCode',async()=>{const r=await api('/api/owner/orders/'+encodeURIComponent(required('orderId','Order'))+'/delivery-code','POST',{});out('Courier pickup code: '+r.pin+'. Share only when handing the meal to the assigned courier. Valid for 15 minutes.');});
+
+bind('cancelDelivery',async()=>out(await api('/api/owner/orders/'+encodeURIComponent(required('orderId','Order'))+'/cancel-delivery','POST',{})));

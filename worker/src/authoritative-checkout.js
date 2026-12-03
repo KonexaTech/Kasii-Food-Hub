@@ -1,3 +1,4 @@
+import {roadRoute} from './road-routing.js';
 import {priceCart,deliveryQuote,CheckoutError,gpsDistanceMeters} from './fulfillment.js';
 const areas=['Newcastle','Newcastle CBD','Madadeni Section 1','Madadeni Section 2','Madadeni Section 3','Madadeni Section 4','Madadeni Section 5','Madadeni Section 6','Madadeni Section 7','Osizweni','Other Newcastle area'];
 const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
@@ -38,9 +39,11 @@ export async function authoritativeCheckout(request,env,withDb,subject){
      if(env.DELIVERY_DISPATCH_ENABLED!=='true')throw new CheckoutError('Motorcycle delivery is not enabled for this staging candidate');
      let tariff;try{tariff=JSON.parse(env.DELIVERY_STAGING_TARIFF);}catch{throw new CheckoutError('Delivery tariff is not configured');}
      if(tariff.test_only!==true)throw new CheckoutError('Only synthetic staging quotations are supported');
-     delivery=deliveryQuote({pickup:{lat:shop.pickup_lat,lng:shop.pickup_lng},destination:data.destination,weightGrams:cart.weightGrams,tariff});
      const centre={lat:-27.7577,lng:29.9318};
      if(gpsDistanceMeters(centre,{lat:shop.pickup_lat,lng:shop.pickup_lng})>40000||gpsDistanceMeters(centre,data.destination)>40000)throw new CheckoutError('Delivery is limited to the configured Newcastle service area');
+     if(cart.weightGrams>tariff.max_weight_grams)throw new CheckoutError('Order exceeds motorcycle capacity');
+     const routed=await roadRoute(env,db,{lat:shop.pickup_lat,lng:shop.pickup_lng},data.destination);
+     delivery=deliveryQuote({roadRoute:routed,pickup:{lat:shop.pickup_lat,lng:shop.pickup_lng},destination:data.destination,weightGrams:cart.weightGrams,tariff});
      if(delivery.distanceMeters<1)throw new CheckoutError('Use collection when pickup and destination are identical');
     }
     const snapshot={...cart,delivery,pickup:{lat:shop.pickup_lat,lng:shop.pickup_lng},destination:delivery?{lat:data.destination.lat,lng:data.destination.lng}:null,totalCents:cart.subtotalCents+(delivery?.feeCents||0),testOnly:true};
@@ -75,8 +78,8 @@ export async function authoritativeCheckout(request,env,withDb,subject){
      await db.query('INSERT INTO kfh_order_items(order_id,menu_item_id,item_name,unit_price_cents,quantity,customization_ids,unit_weight_grams) VALUES($1,$2,$3,$4,$5,$6,$7)',[order.id,line.itemId,line.name,line.unitPriceCents,line.quantity,JSON.stringify(line.options),line.unitWeightGrams]);
      const meal=rows.find(row=>row.id===line.itemId);if(meal.stock_quantity!==null)await db.query('UPDATE kfh_menu_items SET stock_quantity=stock_quantity-$2 WHERE id=$1 AND stock_quantity>=$2',[line.itemId,line.quantity]);
     }
-    if(snapshot.delivery)await db.query(`INSERT INTO kfh_delivery_quotes(order_id,pickup_lat,pickup_lon,dropoff_lat,dropoff_lon,route_distance_m,distance_method,weight_grams,fee_cents,payout_cents,approved_by)
-      VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'system:synthetic-staging-cod')`,[order.id,snapshot.pickup.lat,snapshot.pickup.lng,snapshot.destination.lat,snapshot.destination.lng,snapshot.delivery.distanceMeters,snapshot.delivery.distanceMethod,snapshot.weightGrams,snapshot.delivery.feeCents,snapshot.delivery.driverPayoutCents]);
+    if(snapshot.delivery)await db.query(`INSERT INTO kfh_delivery_quotes(order_id,pickup_lat,pickup_lon,dropoff_lat,dropoff_lon,route_distance_m,distance_method,weight_grams,fee_cents,payout_cents,route_provider,approved_by)
+      VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'system:synthetic-staging-cod')`,[order.id,snapshot.pickup.lat,snapshot.pickup.lng,snapshot.destination.lat,snapshot.destination.lng,snapshot.delivery.distanceMeters,snapshot.delivery.distanceMethod,snapshot.weightGrams,snapshot.delivery.feeCents,snapshot.delivery.driverPayoutCents,snapshot.delivery.routeProvider||null]);
     await db.query("INSERT INTO kfh_order_status_events(order_id,previous_status,new_status,actor_subject,actor_role) VALUES($1,NULL,'pending',$2,'customer')",[order.id,subject]);
     await db.query("INSERT INTO kfh_notifications(recipient_subject,order_id,kind,title,body) VALUES($1,$2,'new_order','New Kasii Food Hub order','Synthetic staging order; no payment collected')",[shop.owner_subject,order.id]);
     await db.query('COMMIT');return {order,replayed:false};

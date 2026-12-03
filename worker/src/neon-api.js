@@ -1,3 +1,4 @@
+import {cancelDelivery} from './delivery-cancellation.js';
 import {deliveryProof} from './delivery-proofs.js';
 import {dispatchDelivery,deliveryTracking,deliveryCapabilities} from './delivery-dispatch.js';
 import { isNeonAdmin } from "./neon-auth.js";
@@ -34,6 +35,8 @@ export async function neonApi(request,env,withDb){
   if(['/api/owner/statements','/api/admin/financial-report','/api/admin/audit-events'].includes(path))return financialReports(request,env,withDb,subject,await isNeonAdmin(env,withDb,subject));
   const serviceResponse=await serviceRequests(request,env,withDb,subject);
   if(serviceResponse)return serviceResponse;
+  const cancellationRoute=/^\/api\/owner\/orders\/([a-f0-9-]{36})\/cancel-delivery$/.exec(path);
+  if(method==='POST'&&cancellationRoute&&uuid.test(cancellationRoute[1]))return cancelDelivery(env,withDb,cancellationRoute[1],subject);
   const proofRoute=/^\/api\/(owner\/)?orders\/([a-f0-9-]{36})\/delivery-code$/.exec(path);
   if(method==='POST'&&proofRoute&&uuid.test(proofRoute[2]))return deliveryProof(env,withDb,proofRoute[2],subject,proofRoute[1]?'collection':'handover');
   if(method==='GET'&&path==='/api/delivery/capabilities')return json(deliveryCapabilities(env));
