@@ -10,12 +10,13 @@ export async function roadRoute(env,db,pickup,destination){
  // One request/second across this QA database, including upstream failures.
  const lease=(await db.query("UPDATE kfh_route_provider_state SET last_request_at=clock_timestamp() WHERE provider=$1 AND last_request_at<clock_timestamp()-interval '1 second' RETURNING provider",[provider])).rows.length;
  if(!lease)throw new CheckoutError('Road quotation is busy; retry shortly');
- let data;try{
-  const response=await fetch('https://routing.openstreetmap.de/routed-car/route/v1/driving/'+coords[0]+','+coords[1]+';'+coords[2]+','+coords[3]+'?overview=false&alternatives=false&steps=false',{headers:{accept:'application/json','user-agent':'KasiiFoodHubPrivateStaging/1.0'},redirect:'error',signal:AbortSignal.timeout(5000)});
+ let data,upstreamStatus=null;const started=Date.now();try{
+  const response=await fetch('https://routing.openstreetmap.de/routed-car/route/v1/driving/'+coords[0]+','+coords[1]+';'+coords[2]+','+coords[3]+'?overview=false&alternatives=false&steps=false',{headers:{accept:'application/json','user-agent':'KasiiFoodHubPrivateStaging/1.0'},redirect:'error',signal:AbortSignal.timeout(15000)});
+  upstreamStatus=response.status;
   if(!response.ok){await response.body?.cancel();throw Error('Routing unavailable');}
   const reader=response.body.getReader();let size=0,parts=[];try{for(;;){const {value,done}=await reader.read();if(done)break;size+=value.byteLength;if(size>16384)throw Error('Invalid route response');parts.push(value);}}finally{await reader.cancel().catch(()=>{});}
   const bytes=new Uint8Array(size);let offset=0;for(const part of parts){bytes.set(part,offset);offset+=part.length;}data=JSON.parse(new TextDecoder().decode(bytes));
- }catch{throw new CheckoutError('Road routing is temporarily unavailable; no estimated fee was substituted');}
+ }catch(error){console.warn('road-routing-unavailable',{upstreamStatus,elapsedMs:Date.now()-started,kind:['TimeoutError','AbortError','TypeError','SyntaxError'].includes(error?.name)?error.name:'upstream_response'});throw new CheckoutError('Road routing is temporarily unavailable; no estimated fee was substituted');}
  const distance=data?.routes?.[0]?.distance,snaps=data?.waypoints;
  if(data?.code!=='Ok'||!Number.isFinite(distance)||distance<1||distance>100000||!Array.isArray(snaps)||snaps.length!==2||snaps.some(x=>!Number.isFinite(x.distance)||x.distance<0||x.distance>150)||distance+snaps.reduce((n,x)=>n+2*x.distance,0)<straight)
   throw new CheckoutError('A reliable road route could not be found; check both GPS locations');

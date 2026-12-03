@@ -12,7 +12,7 @@ try{
   await page.locator(app==='kasii'?'#signin button':'#login button:not([type=button])').click();
   if(app==='kasii'){
    await page.waitForTimeout(2000);
-   console.log('AUTH DIAGNOSTIC',await page.evaluate(async()=>{const result={};for(const path of ['/auth/get-session','/auth/token']){const r=await fetch(path);const d=await r.json();result[path]={status:r.status,keys:Object.keys(d||{}),tokenPresent:typeof d?.token==='string',userPresent:!!d?.user};}return result;}));
+   console.log('AUTH DIAGNOSTIC',await page.evaluate(async()=>{const result={};for(const path of ['/auth/get-session','/auth/token']){const r=await fetch(path);const d=await r.json();result[path]={status:r.status,keys:Object.keys(d||{}),tokenPresent:typeof d?.token==='string',userPresent:!!d?.user};if(path==='/auth/token'&&d.token){const payload=JSON.parse(atob(d.token.split('.')[1].replaceAll('-','+').replaceAll('_','/')));const me=await fetch('/api/me',{headers:{authorization:'Bearer '+d.token}});result.tokenClaims={issuer:payload.iss,audience:payload.aud??null,meStatus:me.status};}}return result;}));
    await page.waitForFunction(email=>document.querySelector('#identity')?.textContent===email,users[role].email);
   }
   else await page.waitForFunction(()=>document.querySelector('#notice')?.textContent==='Signed in.'||document.querySelector('#approvalLabel')?.textContent!=='Account required');
