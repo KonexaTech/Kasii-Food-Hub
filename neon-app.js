@@ -5,6 +5,7 @@ import { enhanceMarketplace } from './marketplace-ui.js';
 import { bindAuthoritativeCheckout } from './checkout-ui.js';
 import { bindOwnerSettings } from './owner-settings-ui.js';
 import { bindFinancialPanels } from './finance-ui.js';
+window.dispatchEvent(new Event('kasii:module-ready'));
 const AUTH_URL=APP_CONFIG.authUrl || "https://unconfigured.invalid/neondb/auth";
 const auth=createAuthClient(AUTH_URL,{fetchOptions:{credentials:"include"}});
 const $=id=>document.getElementById(id), role=document.body.dataset.role;

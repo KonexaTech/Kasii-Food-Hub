@@ -1,0 +1,67 @@
+{
+  "at": "2026-12-03T14:43:02.736Z",
+  "scope": "Hosted guest HTTP acceptance in standard Chromium; owner/driver login and physical delivery not tested",
+  "sourceCommit": "08ca0fa15e75403af97d9a80e9fec85b02debcc8",
+  "checks": [
+    {
+      "name": "Hosted website and API source match",
+      "status": "PASS",
+      "sourceCommit": "08ca0fa15e75403af97d9a80e9fec85b02debcc8"
+    },
+    {
+      "name": "Guest session issued through the hosted customer UI",
+      "status": "PASS"
+    },
+    {
+      "name": "Approved synthetic restaurant discoverable",
+      "status": "PASS"
+    },
+    {
+      "name": "Hosted synthetic menu available",
+      "status": "PASS"
+    },
+    {
+      "name": "Authoritative quote includes customization price and packed weight",
+      "status": "PASS"
+    },
+    {
+      "name": "Hosted guest checkout persists server-controlled total",
+      "status": "PASS",
+      "orderId": "a490bde5-d59c-41e8-aaf0-8fb42ebb6f13"
+    },
+    {
+      "name": "Lost-acknowledgement replay returns the original order",
+      "status": "PASS"
+    },
+    {
+      "name": "Changed replay rejected",
+      "status": "PASS"
+    },
+    {
+      "name": "Hosted order tracking reports actual pending state",
+      "status": "PASS"
+    },
+    {
+      "name": "Collection code refused before restaurant readiness",
+      "status": "PASS"
+    },
+    {
+      "name": "Guest cannot access administrator financial report",
+      "status": "PASS"
+    },
+    {
+      "name": "Second guest cannot read the first guest order",
+      "status": "PASS"
+    },
+    {
+      "name": "Protected signed APK download integrity: Kasii-Food-Hub-private-staging-1001.apk",
+      "status": "PASS",
+      "sha256": "9a96385e055b499c2d96c80cb138fa2c04e2eb6f7cbeb8e989839256398a5431"
+    },
+    {
+      "name": "Protected signed APK download integrity: Konexa-Delivery-Beta.apk",
+      "status": "PASS",
+      "sha256": "6c93f0114214ae8ffbce508e6dae5a54d94a4152bcbf8eb73f696b8992e31696"
+    }
+  ]
+}

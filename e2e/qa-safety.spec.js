@@ -16,3 +16,13 @@ for(const [name,status,body] of [
  await expect(page.locator('#email')).toBeDisabled();
  expect(protectedCalls).toEqual([]);
 });
+
+test('QA controls wait for the customer module to bind before becoming interactive',async({page})=>{
+ let release;const ready=new Promise(resolve=>release=resolve);
+ await page.route('**/qa-health',route=>route.fulfill({contentType:'application/json',body:JSON.stringify({status:'connected-source-matched',sourceCommit:source})}));
+ await page.route('**/marketplace-app.js',async route=>{await ready;await route.fulfill({contentType:'application/javascript',body:"window.dispatchEvent(new Event('kasii:module-ready'));document.querySelector('#continueGuest').onclick=()=>document.querySelector('#identity').textContent='Bound guest action';"});});
+ await page.goto('/'+outputName+'/neon-customer.html');
+ await expect(page.locator('#continueGuest')).toBeDisabled();
+ release();await expect(page.locator('#continueGuest')).toBeEnabled();
+ await page.locator('#continueGuest').click();await expect(page.locator('#identity')).toHaveText('Bound guest action');
+});
