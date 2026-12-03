@@ -2,11 +2,12 @@ import {test,expect} from '@playwright/test';
 const shop='10000000-0000-4000-8000-000000000001',meal='20000000-0000-4000-8000-000000000001';
 test('owner edits packaging, stock and hours without changing prices or approval',async({page})=>{
  const writes=[];
- await page.route('https://esm.sh/**',route=>route.fulfill({contentType:'application/javascript',body:'export function createAuthClient(){return {getSession:async()=>({data:{user:{email:"TEST owner"}}}),token:async()=>({data:{token:"TEST fixture only"}})};}'}));
+ await page.route('**/vendor/neon-auth.js',route=>route.fulfill({contentType:'application/javascript',body:'export function createAuthClient(){return {getSession:async()=>({data:{user:{email:"TEST owner"}}}),token:async()=>({data:{token:"TEST fixture only"}})};}'}));
  await page.route('https://unconfigured.invalid/**',route=>{
   const request=route.request(),path=new URL(request.url()).pathname;
   let result={};
-  if(path==='/api/me')result={admin:false};
+  if(path.endsWith('/token'))result={token:'TEST fixture only'};
+  else if(path==='/api/me')result={admin:false};
   else if(path==='/api/delivery/capabilities')result={dispatch_enabled:false};
   else if(path==='/api/notifications')result={notifications:[]};
   else if(path==='/api/owner/shops')result={shops:[{id:shop,name:'TEST kitchen',approved:true}]};

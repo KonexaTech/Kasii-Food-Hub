@@ -5,7 +5,7 @@ let outputName;
 test.beforeAll(async({},workerInfo)=>{outputName='dist-qa-test-'+process.pid+'-'+workerInfo.workerIndex;await buildQa(process.cwd(),source,{outputName});});
 test('guest reviews a server quotation and recovers a lost checkout acknowledgement after reload',async({page})=>{
  const calls=[];let posted=false;
- await page.route('https://esm.sh/**',route=>route.fulfill({contentType:'application/javascript',body:'export function createAuthClient(){return {getSession:async()=>({data:null}),token:async()=>({data:null})};}'}));
+ await page.route('**/vendor/neon-auth.js',route=>route.fulfill({contentType:'application/javascript',body:'export function createAuthClient(){return {getSession:async()=>({data:null}),token:async()=>({data:null})};}'}));
  await page.route('**/qa-health',route=>route.fulfill({json:{status:'connected-source-matched',sourceCommit:source}}));
  await page.route('**/api/**',async route=>{
   const request=route.request(),path=new URL(request.url()).pathname;

@@ -1,4 +1,5 @@
-import { createAuthClient } from "https://esm.sh/@neon/auth@latest";
+import {bindLiveTracking} from './tracking-ui.js';
+import { createAuthClient } from "./vendor/neon-auth.js";
 import { parseMenuText, formatMenuText, planMenuChanges } from "./menu-text.mjs";
 import { APP_CONFIG } from "./app-config.js";
 import { enhanceMarketplace } from './marketplace-ui.js';
@@ -23,7 +24,7 @@ if(role==='owner')bindOwnerSettings({api,out,safe});
 bindFinancialPanels({role,api,out,safe});
 function required(id,label){const value=$(id)?.value?.trim();if(!value)throw Error(label+" is required");return value}
 async function verifyAdminAccess(){if(role!=="admin")return;try{await api("/api/admin/orders");out("Signed in. Administrator access verified.")}catch(e){out("Signed in, but administrator access could not be verified: "+e.message+". Your account must be assigned the administrator role in Neon.")}}
-async function api(path,method="GET",body,publicRoute=false){const headers={"content-type":"application/json"};if(!publicRoute&&!guestSession){const r=await auth.token();if(r.error)throw Error(r.error.message);if(!r.data?.token)throw Error("Sign in or continue as a guest");headers.authorization="Bearer "+r.data.token;}const response=await fetch(API+path,{method,credentials:'same-origin',headers,body:body?JSON.stringify(body):undefined});const data=await response.json();if(!response.ok){const error=Error(data.error||"Request failed");error.status=response.status;throw error;}return data}
+async function api(path,method="GET",body,publicRoute=false){const headers={"content-type":"application/json"};if(!publicRoute&&!guestSession){const tokenResponse=await fetch(AUTH_URL.replace(/\/$/,"")+"/token",{credentials:"include",headers:{accept:"application/json"}});const tokenData=await tokenResponse.json();if(!tokenResponse.ok||typeof tokenData?.token!=="string"||!tokenData.token)throw Error("Sign in or continue as a guest");headers.authorization="Bearer "+tokenData.token;}const response=await fetch(API+path,{method,credentials:'same-origin',headers,body:body?JSON.stringify(body):undefined});const data=await response.json();if(!response.ok){const error=Error(data.error||"Request failed");error.status=response.status;throw error;}return data}
 function option(select,items,label){select.replaceChildren(new Option("Select",""),...items.map(x=>new Option(label(x),x.id)))}
 async function showIdentity(){
   if($("requestDelivery"))$("requestDelivery").hidden=true;
@@ -131,3 +132,5 @@ bind('customerDeliveryCode',async()=>{const r=await api('/api/orders/'+encodeURI
 bind('ownerPickupCode',async()=>{const r=await api('/api/owner/orders/'+encodeURIComponent(required('orderId','Order'))+'/delivery-code','POST',{});out('Courier pickup code: '+r.pin+'. Share only when handing the meal to the assigned courier. Valid for 15 minutes.');});
 
 bind('cancelDelivery',async()=>out(await api('/api/owner/orders/'+encodeURIComponent(required('orderId','Order'))+'/cancel-delivery','POST',{})));
+
+if(role==='customer')bindLiveTracking({api});

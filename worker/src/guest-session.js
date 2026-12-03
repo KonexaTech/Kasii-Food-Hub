@@ -16,7 +16,7 @@ export function guestCustomerRoute(request) {
   if(/^\/api\/service-requests\/[a-f0-9-]{36}$/i.test(path))return request.method==='PATCH';
   if(/^\/api\/notifications\/[a-f0-9-]{36}\/read$/i.test(path))return request.method==='PATCH';
   return (request.method === 'POST' && path === '/api/orders') ||
-    (request.method === 'GET' && (path === '/api/orders/mine' || path === '/api/notifications' ||
+    (request.method === 'GET' && (path === '/api/orders/mine' || path === '/api/delivery/capabilities' || path === '/api/notifications' ||
       /^\/api\/orders\/[a-f0-9-]{36}(?:\/(?:delivery|items|history))?$/i.test(path))) ||
     (request.method === 'PATCH' && path === '/api/notifications/read-all');
 }

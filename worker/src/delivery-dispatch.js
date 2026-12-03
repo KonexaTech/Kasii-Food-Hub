@@ -16,7 +16,21 @@ async function participant(db,id,subject,ownerOnly){
  return row&&(ownerOnly?row.owner_subject===subject:(row.customer_subject===subject||row.owner_subject===subject||row.admin===true));
 }
 async function tracking(db,id){const row=(await db.query('SELECT COALESCE(s.job_id,d.job_id) AS job_id,COALESCE(s.status,d.intake_status) AS status,s.occurred_at FROM '+prefix+'_orders o LEFT JOIN '+prefix+'_delivery_dispatches d ON d.order_id=o.id LEFT JOIN '+prefix+'_delivery_state s ON s.order_id=o.id WHERE o.id=$1',[id])).rows[0];return {job_id:row?.job_id||null,status:row?.status||'not_requested',occurred_at:row?.occurred_at||null,queued:row?.status==='searching',message:row?.status==='searching'?'Queued: awaiting courier assignment.':null};}
-export async function deliveryTracking(env,withDb,id,subject){try{return await withDb(env,async db=>await participant(db,id,subject,false)?json({delivery:await tracking(db,id)}):json({error:'Order not found'},404));}catch{return json({error:'Delivery tracking unavailable'},503);}}
+export function validatedCourierLocation(value,now=Date.now()){
+ if(!value||!Number.isFinite(value.latitude)||Math.abs(value.latitude)>90||!Number.isFinite(value.longitude)||Math.abs(value.longitude)>180||!Number.isFinite(value.accuracy_m)||value.accuracy_m<0||value.accuracy_m>100||typeof value.observed_at!=='string')return null;
+ const age=now-Date.parse(value.observed_at);if(!Number.isFinite(age)||age< -5000||age>90000)return null;
+ return {latitude:value.latitude,longitude:value.longitude,accuracy_m:value.accuracy_m,observed_at:value.observed_at};
+}
+export async function deliveryTracking(env,withDb,id,subject){try{
+ const local=await withDb(env,async db=>await participant(db,id,subject,false)?tracking(db,id):null);
+ if(!local)return json({error:'Order not found'},404);
+ let courier_location=null;
+ if(['collected','enroute'].includes(local.status)&&config({...env,DELIVERY_DISPATCH_ENABLED:'true'})){
+  try{const r=await deliveryRequest(env,'/v1/delivery/source-tracking','konexa-delivery-tracking-v1',{version:1,source_order_id:id});if(r.status===200)courier_location=validatedCourierLocation(r.body?.location);}catch{}
+ }
+ return json({delivery:{...local,courier_location}});
+ }catch{return json({error:'Delivery tracking unavailable'},503);}}
+
 export async function dispatchDelivery(env,withDb,id,subject){
  const origin=config(env);if(!origin)return json({error:'Delivery dispatch unavailable'},503);
  try{
