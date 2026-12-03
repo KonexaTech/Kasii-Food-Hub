@@ -16,7 +16,8 @@
     "DELIVERY_CALLBACKS_ENABLED": "false",
     "DELIVERY_DISPATCH_ENABLED": "false",
     "DELIVERY_SOURCE_LOOKUP_ENABLED": "false",
-    "EXPECTED_NEON_ROLE": "kfh_worker"
+    "EXPECTED_NEON_ROLE": "kfh_worker",
+    "COLLECTION_CODES_ENABLED": "true"
   },
   "preview_urls": false
 }

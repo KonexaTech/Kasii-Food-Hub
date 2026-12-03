@@ -1,0 +1,60 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile,readdir} from 'node:fs/promises';
+import {PGlite} from '@electric-sql/pglite';
+import {neonApi} from '../worker/src/neon-api.js';
+import {orderSubject} from '../worker/src/order-identity.js';
+import {issueGuestSession} from '../worker/src/guest-session.js';
+import {orderHistoryAuthFixture} from '../worker/test/order-history-auth-fixture.mjs';
+test('collection proof attempts persist, roles stay isolated and only verified genuine completion posts one R3 entry',async t=>{
+ const db=new PGlite(),auth=await orderHistoryAuthFixture();
+ const env={NEON_AUTH_URL:auth.base,COLLECTION_CODES_ENABLED:'true',GUEST_SESSION_SECRET:'SYNTHETIC-test-only-collection-key-over-32-bytes'};
+ t.mock.method(globalThis,'fetch',async url=>{assert.equal(String(url),auth.base+'/.well-known/jwks.json');return Response.json({keys:[auth.jwk]});});
+ try{
+  await db.exec('CREATE ROLE kfh_worker NOSUPERUSER NOBYPASSRLS');
+  for(const file of (await readdir(new URL('../neon/migrations/',import.meta.url))).filter(f=>/^\d{3}_.*\.sql$/.test(f)).sort())await db.exec(await readFile(new URL('../neon/migrations/'+file,import.meta.url),'utf8'));
+  await db.exec('GRANT USAGE ON SCHEMA public TO kfh_worker; GRANT SELECT,INSERT,UPDATE ON ALL TABLES IN SCHEMA public TO kfh_worker');
+  const shop='10000000-0000-4000-8000-000000000001';
+  await db.query("INSERT INTO kfh_shops(id,owner_subject,name,area,approved) VALUES($1,'owner','UNIT TEST shop','Newcastle',true)",[shop]);
+  await db.query("INSERT INTO kfh_admins(subject) VALUES('admin')");
+  const guest=await issueGuestSession(env),other=await issueGuestSession(env),ownerToken=await auth.token('owner'),adminToken=await auth.token('admin');
+  const call=async(path,method='GET',body,actor='guest')=>{
+   const headers={'content-type':'application/json'};if(actor==='guest')headers.cookie=guest.cookie.split(';')[0];else if(actor==='other')headers.cookie=other.cookie.split(';')[0];else headers.authorization='Bearer '+(actor==='owner'?ownerToken:adminToken);
+   const request=new Request('https://kasii.test'+path,{method,headers,body:body?JSON.stringify(body):undefined});
+   const response=await neonApi(request,env,async(_,callback)=>{await db.exec('SET ROLE kfh_worker');await db.query("SELECT set_config('app.current_subject',$1,false)",[await orderSubject(request,env)||'']);try{return await callback(db);}finally{await db.exec('RESET ROLE');}});
+   return {status:response.status,data:await response.json()};
+  };
+  const create=async(testOrder)=>{
+   const quote=(await db.query("INSERT INTO kfh_checkout_quotes(customer_subject,shop_id,fulfillment_type,snapshot) VALUES($1,$2,'pickup','{}') RETURNING id",[guest.subject,shop])).rows[0].id;
+   return (await db.query("INSERT INTO kfh_orders(order_number,shop_id,customer_subject,customer_name,customer_phone,area,fulfillment_type,subtotal_cents,total_cents,test_order,checkout_quote_id) VALUES($1,$2,$3,'UNIT TEST','UNIT TEST','Newcastle','pickup',6500,6500,$4,$5) RETURNING id",['UNIT-'+crypto.randomUUID(),shop,guest.subject,testOrder,quote])).rows[0].id;
+  };
+  const status=(id,value,code)=>call('/api/owner/orders/'+id+'/status','PATCH',{status:value,verificationCode:code},'owner');
+  const synthetic=await create(true);
+  assert.equal((await call('/api/orders/'+synthetic+'/collection-code','POST',{})).status,409);
+  for(const step of ['accepted','preparing','ready_for_collection'])assert.equal((await status(synthetic,step)).status,200);
+  assert.equal((await call('/api/orders/'+synthetic+'/collection-code','POST',{},'other')).status,404);
+  const issued=await call('/api/orders/'+synthetic+'/collection-code','POST',{});assert.equal(issued.status,200);assert.match(issued.data.pin,/^\d{6}$/);
+  assert.equal((await call('/api/orders/'+synthetic+'/collection-code','POST',{})).data.pin,issued.data.pin,'a repeated request keeps the same unexpired code');
+  const wrong=(issued.data.pin[0]==='0'?'1':'0')+issued.data.pin.slice(1);
+  for(let i=0;i<5;i++)assert.equal((await status(synthetic,'completed',wrong)).status,409);
+  assert.equal((await status(synthetic,'completed',issued.data.pin)).status,429);
+  assert.equal((await db.query('SELECT attempts FROM kfh_collection_verifications WHERE order_id=$1',[synthetic])).rows[0].attempts,5);
+  await db.query("UPDATE kfh_collection_verifications SET expires_at=now()-interval '1 minute' WHERE order_id=$1",[synthetic]);
+  const renewed=await call('/api/orders/'+synthetic+'/collection-code','POST',{});assert.equal(renewed.status,200);
+  assert.equal((await status(synthetic,'completed',renewed.data.pin)).status,200);
+  assert.equal((await db.query('SELECT count(*)::int AS n FROM kfh_commissions_v2')).rows[0].n,0,'synthetic completion never accrues genuine commission');
+  const genuine=await create(false);
+  for(const step of ['accepted','preparing','ready_for_collection'])assert.equal((await status(genuine,step)).status,200);
+  const proof=await call('/api/orders/'+genuine+'/collection-code','POST',{});assert.equal(proof.status,200);
+  const secretRow=(await db.query('SELECT pin_digest,encrypted_pin FROM kfh_collection_verifications WHERE order_id=$1',[genuine])).rows[0];assert.notEqual(secretRow.pin_digest,proof.data.pin);assert.notEqual(secretRow.encrypted_pin,proof.data.pin);
+  assert.equal((await status(genuine,'completed',proof.data.pin)).status,200);
+  assert.equal((await status(genuine,'completed',proof.data.pin)).status,200,'same completed transition is an idempotent acknowledgement');
+  assert.equal((await db.query('SELECT count(*)::int AS n FROM kfh_commissions_v2')).rows[0].n,1);
+  assert.equal((await db.query('SELECT amount_cents FROM kfh_commissions_v2')).rows[0].amount_cents,300);
+  assert.equal((await call('/api/admin/financial-report')).status,401);
+  const report=await call('/api/owner/statements','GET',undefined,'owner');assert.equal(report.status,200);assert.equal(Number(report.data.statements[0].commission_cents),300);assert.equal(report.data.statements[0].completed_orders,1);
+  const audit=await call('/api/admin/audit-events','GET',undefined,'admin');assert.equal(audit.status,200);assert(audit.data.events.length>5);assert(!JSON.stringify(audit.data.events.map(event=>event.details)).includes(proof.data.pin));
+  await assert.rejects(db.query('UPDATE kfh_commissions_v2 SET amount_cents=50'),/append-only|check constraint/);
+  await assert.rejects(db.query('DELETE FROM kfh_audit_events'),/append-only/);
+ }finally{await db.close();}
+});

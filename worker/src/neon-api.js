@@ -6,6 +6,8 @@ import { orderSubject } from './order-identity.js';
 import { serviceRequests } from './service-requests.js';
 import { authoritativeCheckout } from './authoritative-checkout.js';
 import { ownerSettings } from './owner-settings.js';
+import { collectionCode,verifyCollection } from './collection-codes.js';
+import { financialReports } from './financial-reports.js';
 const json=(body,status=200)=>new Response(JSON.stringify(body),{status,headers:{"content-type":"application/json","cache-control":"no-store"}});
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const statuses=["pending","accepted","preparing","ready_for_collection","out_for_delivery","completed","rejected","delayed"];
@@ -20,12 +22,15 @@ export async function neonApi(request,env,withDb){
   const menu=/^\/api\/shops\/([0-9a-f-]{36})\/menu$/.exec(path);
   if(method==="GET"&&menu&&uuid.test(menu[1]))return json({items:await withDb(env,async db=>(await db.query("SELECT m.id,m.name,m.price_cents,m.package_weight_grams,m.photograph_url,m.category,m.customizations FROM kfh_menu_items m JOIN kfh_shops s ON s.id=m.shop_id WHERE s.approved=true AND m.available=true AND m.shop_id=$1 ORDER BY m.name LIMIT 100",[menu[1]])).rows)});
   if(!subject)return json({error:"Sign in with Neon Auth"},401);
+  const collectionResponse=await collectionCode(request,env,withDb,subject);
+  if(collectionResponse)return collectionResponse;
   const checkoutResponse=await authoritativeCheckout(request,env,withDb,subject);
   if(checkoutResponse)return checkoutResponse;
   // Admin accounts must never act as shop owners, even by calling the API directly.
   if(isOwnerOnlyRoute(path)&&await isNeonAdmin(env,withDb,subject))return json({error:"Administrator accounts cannot use shop-owner functions. Sign in using a separate owner account."},403);
   const settingsResponse=await ownerSettings(request,env,withDb,subject);
   if(settingsResponse)return settingsResponse;
+  if(['/api/owner/statements','/api/admin/financial-report','/api/admin/audit-events'].includes(path))return financialReports(request,env,withDb,subject,await isNeonAdmin(env,withDb,subject));
   const serviceResponse=await serviceRequests(request,env,withDb,subject);
   if(serviceResponse)return serviceResponse;
   if(method==='GET'&&path==='/api/delivery/capabilities')return json(deliveryCapabilities(env));
@@ -109,7 +114,26 @@ export async function neonApi(request,env,withDb){
   const statusRoute=/^\/api\/owner\/orders\/([0-9a-f-]{36})\/status$/.exec(path);
   if(method==="PATCH"&&statusRoute&&uuid.test(statusRoute[1])){
     const body=await readBody(request);if(!body||!statuses.includes(body.status)||typeof(body.note||"")!=="string"||String(body.note||"").length>500)return json({error:"Invalid status"},400);
-    const result=await withDb(env,async db=>{await db.query("BEGIN");try{const row=(await db.query("SELECT o.id,o.status,o.fulfillment_type,o.customer_subject FROM kfh_orders o LEFT JOIN kfh_shops s ON s.id=o.shop_id WHERE o.id=$1 AND s.owner_subject=$2 FOR UPDATE OF o",[statusRoute[1],subject])).rows[0];if(!row){await db.query("ROLLBACK");return null}if(!(next[row.status]||[]).includes(body.status)||body.status==="ready_for_collection"&&row.fulfillment_type!=="pickup"||body.status==="out_for_delivery"&&row.fulfillment_type!=="delivery"){await db.query("ROLLBACK");return false}await db.query("UPDATE kfh_orders SET status=$1,owner_note=$2,updated_at=now() WHERE id=$3",[body.status,body.note||"",row.id]);await db.query("INSERT INTO kfh_order_status_events(order_id,previous_status,new_status,actor_subject,actor_role,note) VALUES($1,$2,$3,$4,'owner',$5)",[row.id,row.status,body.status,subject,body.note||""]);await db.query("INSERT INTO kfh_notifications(recipient_subject,order_id,kind,title,body) VALUES($1,$2,'order_status','Order status updated',$3)",[row.customer_subject,row.id,body.status]);await db.query("COMMIT");return true}catch(e){await db.query("ROLLBACK");throw e}});
+    const result=await withDb(env,async db=>{
+      await db.query("BEGIN");try{
+        const row=(await db.query("SELECT o.id,o.status,o.fulfillment_type,o.customer_subject,o.checkout_quote_id,o.test_order,s.approved FROM kfh_orders o JOIN kfh_shops s ON s.id=o.shop_id WHERE o.id=$1 AND s.owner_subject=$2 FOR UPDATE OF o FOR SHARE OF s",[statusRoute[1],subject])).rows[0];
+        if(!row){await db.query("ROLLBACK");return null;}
+        if(row.checkout_quote_id&&row.status===body.status){await db.query('COMMIT');return true;}
+        if(!(next[row.status]||[]).includes(body.status)||body.status==="ready_for_collection"&&row.fulfillment_type!=="pickup"&&!row.checkout_quote_id||body.status==="out_for_delivery"&&(row.fulfillment_type!=="delivery"||row.checkout_quote_id)||body.status==='completed'&&row.fulfillment_type==='delivery'&&row.checkout_quote_id){await db.query("ROLLBACK");return false;}
+        let verified=false;
+        if(body.status==='completed'&&row.checkout_quote_id&&row.fulfillment_type==='pickup'){
+          const proof=await verifyCollection(db,env,row.id,body.verificationCode);
+          if(!proof.ok){await db.query('COMMIT');return {verificationFailure:proof};}
+          verified=true;
+        }
+        if(verified)await db.query("UPDATE kfh_orders SET status=$1,owner_note=$2,updated_at=now(),completion_verified=true,commission_eligible=(test_order=false AND $4::boolean) WHERE id=$3",[body.status,body.note||"",row.id,row.approved===true]);
+        else await db.query("UPDATE kfh_orders SET status=$1,owner_note=$2,updated_at=now() WHERE id=$3",[body.status,body.note||"",row.id]);
+        await db.query("INSERT INTO kfh_order_status_events(order_id,previous_status,new_status,actor_subject,actor_role,note) VALUES($1,$2,$3,$4,'owner',$5)",[row.id,row.status,body.status,subject,body.note||""]);
+        await db.query("INSERT INTO kfh_notifications(recipient_subject,order_id,kind,title,body) VALUES($1,$2,'order_status','Order status updated',$3)",[row.customer_subject,row.id,body.status]);
+        await db.query("COMMIT");return true;
+      }catch(error){await db.query("ROLLBACK");throw error;}
+    });
+    if(result?.verificationFailure)return json({error:result.verificationFailure.error},result.verificationFailure.status);
     return result===null?json({error:"Order not found"},404):result===false?json({error:"Invalid status transition"},409):json({ok:true});
   }
   return json({error:"Not found"},404);

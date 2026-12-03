@@ -4,6 +4,7 @@ import { APP_CONFIG } from "./app-config.js";
 import { enhanceMarketplace } from './marketplace-ui.js';
 import { bindAuthoritativeCheckout } from './checkout-ui.js';
 import { bindOwnerSettings } from './owner-settings-ui.js';
+import { bindFinancialPanels } from './finance-ui.js';
 const AUTH_URL=APP_CONFIG.authUrl || "https://unconfigured.invalid/neondb/auth";
 const auth=createAuthClient(AUTH_URL,{fetchOptions:{credentials:"include"}});
 const $=id=>document.getElementById(id), role=document.body.dataset.role;
@@ -18,6 +19,7 @@ const out=(message)=>{$("result").textContent=typeof message==="string"?message:
 const safe=(fn)=>async()=>{try{await fn()}catch(e){out("Error: "+(e?.message||"Request failed. Please try again."))}};
 const marketplaceUi=enhanceMarketplace({role,api,out,safe});
 if(role==='owner')bindOwnerSettings({api,out,safe});
+bindFinancialPanels({role,api,out,safe});
 function required(id,label){const value=$(id)?.value?.trim();if(!value)throw Error(label+" is required");return value}
 async function verifyAdminAccess(){if(role!=="admin")return;try{await api("/api/admin/orders");out("Signed in. Administrator access verified.")}catch(e){out("Signed in, but administrator access could not be verified: "+e.message+". Your account must be assigned the administrator role in Neon.")}}
 async function api(path,method="GET",body,publicRoute=false){const headers={"content-type":"application/json"};if(!publicRoute&&!guestSession){const r=await auth.token();if(r.error)throw Error(r.error.message);if(!r.data?.token)throw Error("Sign in or continue as a guest");headers.authorization="Bearer "+r.data.token;}const response=await fetch(API+path,{method,credentials:'same-origin',headers,body:body?JSON.stringify(body):undefined});const data=await response.json();if(!response.ok){const error=Error(data.error||"Request failed");error.status=response.status;throw error;}return data}
@@ -62,6 +64,7 @@ bind("myOrders",async()=>out(await api("/api/orders/mine")));
 bind("track",async()=>{const path="/api/orders/"+encodeURIComponent($("orderId").value);const result=await api(path);let capability;try{capability=await api("/api/delivery/capabilities");}catch{}if(capability?.dispatch_enabled)result.delivery=(await api(path+"/delivery")).delivery;out(result)});
 bind("items",async()=>out(await api("/api/orders/"+encodeURIComponent($("orderId").value)+"/items")));
 bind("timeline",async()=>out(await api("/api/orders/"+encodeURIComponent($("orderId").value)+"/history")));
+bind("collectionCode",async()=>{const result=await api("/api/orders/"+encodeURIComponent(required("orderId","Order"))+"/collection-code","POST",{});out("Collection code: "+result.pin+". Give it to the restaurant only when collecting your meal. Expires: "+new Date(result.expires_at).toLocaleTimeString());});
 }
 if(role==="owner"){
 let menuLoadedShop="",menuSnapshot="";
@@ -106,7 +109,7 @@ bind("saveMenu",async()=>{
 bind("requestDelivery",async()=>out(await api("/api/owner/orders/"+encodeURIComponent(required("orderId","Order ID"))+"/delivery","POST",{})));
 bind("myOrders",async()=>out(await api("/api/owner/orders")));
 bind("orderItems",async()=>out(await api("/api/orders/"+encodeURIComponent($("orderId").value)+"/items")));
-bind("updateStatus",async()=>out(await api("/api/owner/orders/"+encodeURIComponent($("orderId").value)+"/status","PATCH",{status:$("status").value,note:$("note").value})));
+bind("updateStatus",async()=>out(await api("/api/owner/orders/"+encodeURIComponent($("orderId").value)+"/status","PATCH",{status:$("status").value,note:$("note").value,verificationCode:$("collectionVerification")?.value})));
 }
 if(role==="admin"){
 bind("applications",async()=>out(await api("/api/admin/shop-applications")));
