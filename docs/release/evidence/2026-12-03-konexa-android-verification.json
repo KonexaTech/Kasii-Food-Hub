@@ -1,0 +1,18 @@
+{
+  "certificateSha256": "8026636803a502f518f8098f3fa22c7ecfde3696ede16d529494dd9753002d3f",
+  "apkSha256": "6c93f0114214ae8ffbce508e6dae5a54d94a4152bcbf8eb73f696b8992e31696",
+  "iconSha256": "0e55ef24947af0b11c948345a76e1c3a691dd3b5ee6634431c849dbb67407ec0",
+  "iconPixelsMatch": true,
+  "packagedIconEntries": [
+    "res/hc.png"
+  ],
+  "minSdk": 26,
+  "packageId": "za.co.konexadelivery.beta",
+  "previousVersion": 1,
+  "currentVersion": 3,
+  "sameSignerAndPackage": true,
+  "physicalInstall": "NOT_TESTED",
+  "physicalUpgrade": "NOT_TESTED",
+  "firebaseReferences": false,
+  "sourceCommit": "2c5c916e17494161097c9bd6fe071d5310ecdd1d"
+}
