@@ -1,0 +1,10 @@
+{
+  "version": "synthetic-staging-20261203-v1",
+  "test_only": true,
+  "base_cents": 1500,
+  "per_km_cents": 200,
+  "driver_base_cents": 1000,
+  "driver_per_km_cents": 150,
+  "max_weight_grams": 10000,
+  "max_distance_m": 25000
+}

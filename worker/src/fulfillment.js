@@ -29,7 +29,7 @@ export function priceCart(items, menu) {
     if(!Array.isArray(selected)||selected.length>20||new Set(selected).size!==selected.length)throw new CheckoutError('Invalid meal customizations');
     let unitPriceCents=meal.price_cents, unitWeightGrams=meal.package_weight_grams;
     for(const id of selected){
-      const option=meal.customizations?.find(option=>option.id===id && option.available===true);
+      const option=meal.customizations?.find(option=>option?.id===id && option.available===true);
       if(!option || !Number.isSafeInteger(option.price_cents)||option.price_cents<0||!Number.isSafeInteger(option.weight_grams)||option.weight_grams<0)
         throw new CheckoutError('Customization is unavailable');
       unitPriceCents+=option.price_cents;unitWeightGrams+=option.weight_grams;

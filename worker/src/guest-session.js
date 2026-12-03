@@ -10,8 +10,10 @@ async function key(env) {
 }
 export function guestCustomerRoute(request) {
   const path = new URL(request.url).pathname;
+  if(['/api/quotes','/api/checkout'].includes(path))return request.method==='POST';
   if(path==='/api/service-requests')return ['GET','POST'].includes(request.method);
   if(/^\/api\/service-requests\/[a-f0-9-]{36}$/i.test(path))return request.method==='PATCH';
+  if(/^\/api\/notifications\/[a-f0-9-]{36}\/read$/i.test(path))return request.method==='PATCH';
   return (request.method === 'POST' && path === '/api/orders') ||
     (request.method === 'GET' && (path === '/api/orders/mine' || path === '/api/notifications' ||
       /^\/api\/orders\/[a-f0-9-]{36}(?:\/(?:delivery|items|history))?$/i.test(path))) ||

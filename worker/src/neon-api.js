@@ -1,9 +1,11 @@
 import {dispatchDelivery,deliveryTracking,deliveryCapabilities} from './delivery-dispatch.js';
-import { verifiedNeonSubject, isNeonAdmin } from "./neon-auth.js";
+import { isNeonAdmin } from "./neon-auth.js";
 import { isOwnerOnlyRoute } from "./role-policy.js";
 import { validateCheckout } from "./checkout-validation.js";
 import { orderSubject } from './order-identity.js';
 import { serviceRequests } from './service-requests.js';
+import { authoritativeCheckout } from './authoritative-checkout.js';
+import { ownerSettings } from './owner-settings.js';
 const json=(body,status=200)=>new Response(JSON.stringify(body),{status,headers:{"content-type":"application/json","cache-control":"no-store"}});
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const statuses=["pending","accepted","preparing","ready_for_collection","out_for_delivery","completed","rejected","delayed"];
@@ -18,8 +20,12 @@ export async function neonApi(request,env,withDb){
   const menu=/^\/api\/shops\/([0-9a-f-]{36})\/menu$/.exec(path);
   if(method==="GET"&&menu&&uuid.test(menu[1]))return json({items:await withDb(env,async db=>(await db.query("SELECT m.id,m.name,m.price_cents,m.package_weight_grams,m.photograph_url,m.category,m.customizations FROM kfh_menu_items m JOIN kfh_shops s ON s.id=m.shop_id WHERE s.approved=true AND m.available=true AND m.shop_id=$1 ORDER BY m.name LIMIT 100",[menu[1]])).rows)});
   if(!subject)return json({error:"Sign in with Neon Auth"},401);
+  const checkoutResponse=await authoritativeCheckout(request,env,withDb,subject);
+  if(checkoutResponse)return checkoutResponse;
   // Admin accounts must never act as shop owners, even by calling the API directly.
   if(isOwnerOnlyRoute(path)&&await isNeonAdmin(env,withDb,subject))return json({error:"Administrator accounts cannot use shop-owner functions. Sign in using a separate owner account."},403);
+  const settingsResponse=await ownerSettings(request,env,withDb,subject);
+  if(settingsResponse)return settingsResponse;
   const serviceResponse=await serviceRequests(request,env,withDb,subject);
   if(serviceResponse)return serviceResponse;
   if(method==='GET'&&path==='/api/delivery/capabilities')return json(deliveryCapabilities(env));
@@ -30,7 +36,7 @@ export async function neonApi(request,env,withDb){
   if(method==="GET"&&path==="/api/owner/shops")return json({shops:await withDb(env,async db=>(await db.query("SELECT id,name,area,address,phone,approved FROM kfh_shops WHERE owner_subject=$1 ORDER BY created_at DESC LIMIT 50",[subject])).rows)});
   const ownMenu=/^\/api\/owner\/shops\/([0-9a-f-]{36})\/menu$/.exec(path);
   if(ownMenu&&uuid.test(ownMenu[1])){
-    if(method==="GET")return json({items:await withDb(env,async db=>(await db.query("SELECT m.id,m.name,m.price_cents,m.available FROM kfh_menu_items m JOIN kfh_shops s ON s.id=m.shop_id WHERE s.id=$1 AND s.owner_subject=$2 ORDER BY m.name LIMIT 200",[ownMenu[1],subject])).rows)});
+    if(method==="GET")return json({items:await withDb(env,async db=>(await db.query("SELECT m.id,m.name,m.price_cents,m.available,m.package_weight_grams,m.stock_quantity,m.photograph_url,m.category,m.customizations FROM kfh_menu_items m JOIN kfh_shops s ON s.id=m.shop_id WHERE s.id=$1 AND s.owner_subject=$2 ORDER BY m.name LIMIT 200",[ownMenu[1],subject])).rows)});
     if(method==="POST"){const d=await readBody(request);if(!d||typeof d.name!=="string"||!d.name.trim()||d.name.length>160||!Number.isInteger(d.priceCents)||d.priceCents<1||d.priceCents>10000000)return json({error:"Invalid menu item"},400);const result=await withDb(env,async db=>db.query("INSERT INTO kfh_menu_items(shop_id,name,price_cents) SELECT id,$3,$4 FROM kfh_shops WHERE id=$1 AND owner_subject=$2 AND approved=true RETURNING id,name,price_cents,available",[ownMenu[1],subject,d.name.trim(),d.priceCents]));return result.rowCount?json({item:result.rows[0]},201):json({error:"Shop not owned or approved"},403)}
   }
   const ownItem=/^\/api\/owner\/shops\/([0-9a-f-]{36})\/menu\/([0-9a-f-]{36})$/.exec(path);

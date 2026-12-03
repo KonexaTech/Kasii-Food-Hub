@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {issueGuestSession,verifiedGuestSubject,guestCustomerRoute} from '../src/guest-session.js';
 import {orderSubject} from '../src/order-identity.js';
 import {createQaProxy} from '../../staging/qa-proxy.js';
+import worker from '../src/index.js';
 const env={GUEST_SESSION_SECRET:'synthetic-unit-fixture-secret-32-bytes-long'};
 const now=1800000000;
 const request=(cookie,path='/api/orders/mine',method='GET',headers={})=>new Request('https://kasii.example'+path,{method,headers:{cookie,...headers}});
@@ -40,4 +41,16 @@ test('private proxy transports only guest cookie and rejects cross-site mutation
   assert.match(response.headers.get('set-cookie'),/^__Host-kfh_guest=/);
   const denied=await proxy.fetch(request('','/api/orders','POST',{'sec-fetch-site':'cross-site'}),binding);
   assert.equal(denied.status,403);assert.equal(calls.length,1);
+});
+test('guest logout expires the HttpOnly cookie and requires an allowed origin',async()=>{
+ const origin='https://kasii-food-hub-neon-staging.pages.dev';
+ const env={NEON_ONLY_MODE:'true',ALLOWED_ORIGINS:origin};
+ const response=await worker.fetch(new Request(origin+'/api/guest-session/logout',{method:'POST',headers:{origin}}),env);
+ assert.equal(response.status,200);assert.match(response.headers.get('set-cookie'),/^__Host-kfh_guest=; Path=\/; Max-Age=0; HttpOnly; Secure;/);
+ assert.equal((await worker.fetch(new Request(origin+'/api/guest-session/logout',{method:'POST'}),env)).status,403);
+});
+test('oversized request streams are rejected before authentication or database work',async()=>{
+ const request=new Request('https://kasii-food-hub-neon-staging.pages.dev/api/orders',{method:'POST',body:'x'.repeat(65537)});
+ const response=await worker.fetch(request,{NEON_ONLY_MODE:'true'});
+ assert.equal(response.status,413);
 });

@@ -3,7 +3,6 @@ import { deliveryOrderLookup } from "./delivery-source-orders.js";
 import { neonApi } from "./neon-api.js";
 import { Client } from "pg";
 import { assertNeonConnectionTarget } from "./neon-host.js";
-import { verifiedNeonSubject } from "./neon-auth.js";
 import { orderSubject } from './order-identity.js';
 import { issueGuestSession, verifiedGuestSubject } from './guest-session.js';
 
@@ -17,6 +16,14 @@ function allowedOrigin(origin, env) {
     .split(",").map(value => value.trim()).filter(Boolean);
   origins.push("https://kasii-food-hub-neon-staging.pages.dev");
   return origins.includes(origin) ? origin : null;
+}
+async function boundedRequest(request) {
+  if(!request.body)return request;
+  const reader=request.body.getReader(),chunks=[];let size=0;
+  try{for(;;){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>65536){await reader.cancel();return null;}chunks.push(value);}}
+  finally{reader.releaseLock();}
+  const bytes=new Uint8Array(size);let offset=0;for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.byteLength;}
+  return new Request(request.url,{method:request.method,headers:request.headers,body:bytes});
 }
 
 async function withDb(env, callback, request = null) {
@@ -44,6 +51,8 @@ export default {
       return new Response(null, { status: 204, headers: { ...headers, "access-control-allow-methods": "GET, POST, PATCH, OPTIONS", "access-control-allow-headers": "content-type, authorization" } });
     if (!["GET", "POST", "PATCH"].includes(request.method)) return json({ error: "Method not allowed" }, 405, headers);
     const path = new URL(request.url).pathname;
+    try{request=await boundedRequest(request);if(!request)return json({error:'Request exceeds 64KB'},413,headers);}
+    catch{return json({error:'Invalid request stream'},400,headers);}
     if (path === "/health" && request.method === "GET") {
       if (env.NEON_ONLY_MODE !== "true") return json({ status: "unavailable", database: "not_checked" }, 503, headers);
       try {
@@ -56,9 +65,10 @@ export default {
     }
     if (env.NEON_ONLY_MODE !== "true") return json({ error: "Neon-only mode not configured" }, 503, headers);
 
-    if (path === '/api/guest-session' && request.method === 'POST') {
+    if (['/api/guest-session','/api/guest-session/logout'].includes(path) && request.method === 'POST') {
       if (!permittedOrigin || request.headers.get('sec-fetch-site') === 'cross-site')
         return json({error:'Same-origin request required'},403,headers);
+      if(path.endsWith('/logout'))return json({guest:false},200,{...headers,'set-cookie':'__Host-kfh_guest=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Strict'});
       try {
         const existing = await verifiedGuestSubject(request, env);
         if (existing) return json({guest:true},200,headers);

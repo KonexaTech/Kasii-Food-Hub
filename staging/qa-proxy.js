@@ -31,6 +31,8 @@ async function authProxy(request, url) {
     const value = request.headers.get(key);
     if (value) headers.set(key, value);
   }
+  const authCookies=(request.headers.get('cookie')||'').split(';').map(part=>part.trim()).filter(part=>part&&!/^cf_/i.test(part.split('=')[0])&&!part.startsWith('__Host-kfh_guest='));
+  if(authCookies.length)headers.set('cookie',authCookies.join('; '));else headers.delete('cookie');
   if (origin) headers.set("origin", origin);
   const target = new URL(AUTH_UPSTREAM + url.pathname.slice("/auth".length) + url.search);
   const response = await fetch(target, {
@@ -96,7 +98,7 @@ return {
     });
     const resultHeaders = new Headers(response.headers);
     resultHeaders.delete("set-cookie");
-    if(url.pathname==='/api/guest-session'){
+    if(['/api/guest-session','/api/guest-session/logout'].includes(url.pathname)){
       const cookies=response.headers.getSetCookie?.()||[response.headers.get('set-cookie')].filter(Boolean);
       for(const cookie of cookies)if(cookie.startsWith('__Host-kfh_guest=')&&/; HttpOnly;/i.test(cookie)&&/; Secure;/i.test(cookie))resultHeaders.append('set-cookie',cookie);
     }

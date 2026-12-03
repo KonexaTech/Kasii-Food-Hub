@@ -69,6 +69,11 @@ export function enhanceMarketplace({role,api,out,safe}){
       const card=node('article',null,{class:'meal-card'});
       if(item.photograph_url){try{const imageUrl=new URL(item.photograph_url,location.origin);if(imageUrl.protocol==='https:')card.append(node('img',null,{src:imageUrl.href,alt:item.name,loading:'lazy'}));}catch{}}
       card.append(node('h3',item.name),node('p',item.package_weight_grams?item.package_weight_grams+' g package':'Package weight awaiting restaurant configuration'),node('strong',money(item.price_cents)));
+      for(const choice of item.customizations||[]){
+        if(choice?.available!==true)continue;
+        const label=node('label',null,{class:'meal-option'}),input=node('input',null,{type:'checkbox','data-meal-option':item.id,value:choice.id});
+        label.append(input,document.createTextNode((choice.label||choice.id)+' · '+money(choice.price_cents)));card.append(label);
+      }
       const add=node('button','Add to order',{type:'button'});add.onclick=()=>{document.getElementById('item').value=item.id;document.getElementById('addCart').click();};card.append(add);gallery.append(card);
     }
     if(!gallery.children.length)gallery.append(node('p','No available meals in this category.'));
