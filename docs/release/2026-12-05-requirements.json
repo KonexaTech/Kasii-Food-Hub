@@ -1,0 +1,415 @@
+{
+  "asOf": "2026-12-05",
+  "method": "One equal-weight check per functional requirement in sections1\u20137 of the latest brief; PASS=1, every other status=0, no partial credit. Integration uses its9 explicitly listed requirements. Beta acceptance uses13 mandatory test groups plus physical installation and upgrade. These are evidence-coverage percentages, not certification.",
+  "metrics": {
+    "overall_development": {
+      "passed": 32,
+      "total": 45,
+      "percentage": 71.1
+    },
+    "integration": {
+      "passed": 4,
+      "total": 9,
+      "percentage": 44.4
+    },
+    "beta_acceptance": {
+      "passed": 4,
+      "total": 15,
+      "percentage": 26.7
+    }
+  },
+  "requirements": [
+    {
+      "id": "R01",
+      "section": "Audit",
+      "requirement": "Inspect current repositories, branches, PRs, CI and staging",
+      "status": "PASS",
+      "evidence": "PR21 and PR55 provider snapshots; deployed SHA records below"
+    },
+    {
+      "id": "R02",
+      "section": "Audit",
+      "requirement": "Compare against existing Kota Connect",
+      "status": "PASS",
+      "evidence": "Read-only review of Kota release/side-by-side-beta-20261202: guest authorization, manual redirects, HMAC source transport, location freshness and role boundaries"
+    },
+    {
+      "id": "R03",
+      "section": "Audit",
+      "requirement": "Repair missing functionality and integration failures",
+      "status": "BLOCKED",
+      "evidence": "Known redirect defect repaired and deployed; complete hosted retest requires expired-token renewal"
+    },
+    {
+      "id": "R04",
+      "section": "Audit",
+      "requirement": "Preserve working functionality",
+      "status": "PASS",
+      "evidence": "81 Kasii tests; 136 Delivery tests and CI PostgreSQL/browser/container regression; no production configuration changed"
+    },
+    {
+      "id": "R05",
+      "section": "Customer",
+      "requirement": "Area selection and approved food outlets",
+      "status": "PASS",
+      "evidence": "14 hosted guest/download checks; real synthetic outlet approval"
+    },
+    {
+      "id": "R06",
+      "section": "Customer",
+      "requirement": "Menus, prices and quantities",
+      "status": "PASS",
+      "evidence": "Authoritative checkout database suite and real-Neon components"
+    },
+    {
+      "id": "R07",
+      "section": "Customer",
+      "requirement": "Cart and checkout without compulsory registration",
+      "status": "PASS",
+      "evidence": "Hosted guest checkout, server total, immutable retry and cross-guest isolation checks"
+    },
+    {
+      "id": "R08",
+      "section": "Customer",
+      "requirement": "Collection and delivery options",
+      "status": "BLOCKED",
+      "evidence": "Collection verified in component tests; delivery currently fails closed because test access expired"
+    },
+    {
+      "id": "R09",
+      "section": "Customer",
+      "requirement": "GPS location capture",
+      "status": "PASS",
+      "evidence": "14-case browser suite includes customer geolocation capture with emulated GPS; real owner pickup configuration"
+    },
+    {
+      "id": "R10",
+      "section": "Customer",
+      "requirement": "Automatic package weight",
+      "status": "PASS",
+      "evidence": "Hosted quote 1050g including customization; unit tests cover quantities/options/capacity"
+    },
+    {
+      "id": "R11",
+      "section": "Customer",
+      "requirement": "Accurate delivery quotations",
+      "status": "FAIL",
+      "evidence": "Last hosted attempt failed before order creation. Immediate TypeError traced to unsupported redirect:error; fixed to manual, but live retest blocked"
+    },
+    {
+      "id": "R12",
+      "section": "Customer",
+      "requirement": "Live order and delivery tracking",
+      "status": "BLOCKED",
+      "evidence": "Pending order reads passed; fresh-location guards and UI retry/clear tests passed; moving/completed courier lifecycle awaits live journey"
+    },
+    {
+      "id": "R13",
+      "section": "Owner",
+      "requirement": "Secure owner login and password recovery",
+      "status": "PASS",
+      "evidence": "Actual verified owner UI sign-in; actual emailed password-reset completion on dedicated test account"
+    },
+    {
+      "id": "R14",
+      "section": "Owner",
+      "requirement": "Shop profile and menu management",
+      "status": "PASS",
+      "evidence": "Hosted synthetic owner configures approved shop/menu/weights/hours"
+    },
+    {
+      "id": "R15",
+      "section": "Owner",
+      "requirement": "Pickup location configuration",
+      "status": "PASS",
+      "evidence": "Hosted owner settings save synthetic Newcastle pickup GPS"
+    },
+    {
+      "id": "R16",
+      "section": "Owner",
+      "requirement": "Order acceptance and rejection",
+      "status": "BLOCKED",
+      "evidence": "Signed-identity/RLS state tests pass; live owner dashboard acceptance awaits a delivery order"
+    },
+    {
+      "id": "R17",
+      "section": "Owner",
+      "requirement": "Preparing, delayed, ready and completed statuses",
+      "status": "PASS",
+      "evidence": "Database transition guards, collection proof completion and callback completion fixtures pass"
+    },
+    {
+      "id": "R18",
+      "section": "Owner",
+      "requirement": "Automatic accepted delivery transfer",
+      "status": "BLOCKED",
+      "evidence": "Atomic queue, leases, tombstones and retries implemented/tested; no hosted Kasii delivery job created"
+    },
+    {
+      "id": "R19",
+      "section": "Integration",
+      "requirement": "Reuse the shared Konexa platform",
+      "status": "PASS",
+      "evidence": "Existing private Konexa project/database and source-scoped adapter deployed; no replacement platform"
+    },
+    {
+      "id": "R20",
+      "section": "Integration",
+      "requirement": "Motorcycle delivery support",
+      "status": "PASS",
+      "evidence": "Real synthetic motorcycle driver registered/approved; source-to-vehicle constraints tested for Kota/Kasii/Cake"
+    },
+    {
+      "id": "R21",
+      "section": "Integration",
+      "requirement": "Automatic transfer without manual intervention",
+      "status": "BLOCKED",
+      "evidence": "Acceptance trigger, waitUntil drain and five-minute scheduler configured; positive hosted transfer not yet observed"
+    },
+    {
+      "id": "R22",
+      "section": "Integration",
+      "requirement": "Pickup/destination GPS, weight, distance, fee and payout payload",
+      "status": "PASS",
+      "evidence": "Immutable source snapshot contract and database tests; authenticated private-source transport checks"
+    },
+    {
+      "id": "R23",
+      "section": "Integration",
+      "requirement": "Driver assignment and offer acceptance",
+      "status": "BLOCKED",
+      "evidence": "Engine/SQL tests pass; hosted offer and acceptance require successful transfer"
+    },
+    {
+      "id": "R24",
+      "section": "Integration",
+      "requirement": "Secure pickup and customer codes",
+      "status": "BLOCKED",
+      "evidence": "Random expiring codes, attempt limits and role isolation tested; hosted assigned-driver verification not yet run"
+    },
+    {
+      "id": "R25",
+      "section": "Integration",
+      "requirement": "Synchronized delivery statuses",
+      "status": "BLOCKED",
+      "evidence": "Signed sequence/job-pinned replay-safe callbacks tested; completed hosted lifecycle unverified"
+    },
+    {
+      "id": "R26",
+      "section": "Integration",
+      "requirement": "Duplicate transfer/delivery prevention",
+      "status": "PASS",
+      "evidence": "Unique source/order association, transactional retries, proof lifecycle and single-earnings tests"
+    },
+    {
+      "id": "R27",
+      "section": "Integration",
+      "requirement": "Network interruption and restart recovery",
+      "status": "BLOCKED",
+      "evidence": "Encrypted recovery survives actual browser-process closure and reopens with the original request ID; integrated live network/restart journey still blocked"
+    },
+    {
+      "id": "R28",
+      "section": "Administrator",
+      "requirement": "Secure administrator authentication",
+      "status": "PASS",
+      "evidence": "Actual Kasii and Delivery administrator sign-in with verified test identities"
+    },
+    {
+      "id": "R29",
+      "section": "Administrator",
+      "requirement": "Shop approval and rejection",
+      "status": "PASS",
+      "evidence": "Hosted application approval; rejection/role checks in regression suite"
+    },
+    {
+      "id": "R30",
+      "section": "Administrator",
+      "requirement": "Order and delivery monitoring",
+      "status": "PASS",
+      "evidence": "Admin/owner monitoring endpoints tested under signed identities/RLS; full live delivery remains a separate gate"
+    },
+    {
+      "id": "R31",
+      "section": "Administrator",
+      "requirement": "R3 per completed eligible non-test order",
+      "status": "PASS",
+      "evidence": "Isolated genuine fixture posts exactly one300c entry; duplicate completion does not repost"
+    },
+    {
+      "id": "R32",
+      "section": "Administrator",
+      "requirement": "Accurate financial records and audit logs",
+      "status": "PASS",
+      "evidence": "Append-only ledger/audit and immutable completed financial facts tested; secret values excluded from audit"
+    },
+    {
+      "id": "R33",
+      "section": "Administrator",
+      "requirement": "Exclude synthetic orders from genuine reporting",
+      "status": "PASS",
+      "evidence": "Server forces test_order=true; QA contains zero genuine orders/commissions; synthetic-completion fixture posts no genuine commission"
+    },
+    {
+      "id": "R34",
+      "section": "Infrastructure",
+      "requirement": "Existing separate Kasii Neon database",
+      "status": "PASS",
+      "evidence": "Only project polished-dew-44314985 / QA br-sweet-voice-bd6rnmjd migrated"
+    },
+    {
+      "id": "R35",
+      "section": "Infrastructure",
+      "requirement": "Private Cloudflare staging",
+      "status": "PASS",
+      "evidence": "Primary/wildcard Access protection retained; API workers.dev and preview URLs disabled"
+    },
+    {
+      "id": "R36",
+      "section": "Infrastructure",
+      "requirement": "No Firebase",
+      "status": "PASS",
+      "evidence": "No Firebase introduced; existing signed APK DEX scans found no Firebase references"
+    },
+    {
+      "id": "R37",
+      "section": "Infrastructure",
+      "requirement": "R0 additional spending",
+      "status": "PASS",
+      "evidence": "No purchase/subscription/paid resource provisioned; existing hosting and free synthetic mailbox/routing APIs used"
+    },
+    {
+      "id": "R38",
+      "section": "Infrastructure",
+      "requirement": "Database isolation",
+      "status": "PASS",
+      "evidence": "Pinned host/role guards; restricted-role RLS tests; separate Delivery database"
+    },
+    {
+      "id": "R39",
+      "section": "Infrastructure",
+      "requirement": "Protect credentials, tokens and customer data",
+      "status": "PASS",
+      "evidence": "Mode0600 private credentials; no secret values in repository; HMAC/Access boundaries; manual redirects; expired-token guard"
+    },
+    {
+      "id": "R40",
+      "section": "Infrastructure",
+      "requirement": "Preserve Kota, Cake and existing Delivery functionality",
+      "status": "PASS",
+      "evidence": "136 Delivery regression tests and CI real-PostgreSQL/browser checks; changes source-scoped to Kasii; no Cake/Kota credentials replaced"
+    },
+    {
+      "id": "R41",
+      "section": "Android",
+      "requirement": "Preserve premium Kasii design",
+      "status": "PASS",
+      "evidence": "Existing premium CSS/photographic meal assets retained; no redesign"
+    },
+    {
+      "id": "R42",
+      "section": "Android",
+      "requirement": "Approved orange-and-black icon",
+      "status": "PASS",
+      "evidence": "Pinned source hash and packaged APK pixel equality verified"
+    },
+    {
+      "id": "R43",
+      "section": "Android",
+      "requirement": "Android8.0 and newer compatibility",
+      "status": "PENDING PHYSICAL VERIFICATION",
+      "evidence": "Manifest minimum SDK26 and package verification passed; physical device/WebView behaviour untested"
+    },
+    {
+      "id": "R44",
+      "section": "Android",
+      "requirement": "Signed installable private-staging APK",
+      "status": "PENDING PHYSICAL VERIFICATION",
+      "evidence": "Release compilation, v2 signature and authenticated download hash passed; actual installation remains untested"
+    },
+    {
+      "id": "R45",
+      "section": "Android",
+      "requirement": "Stable signing material for updates",
+      "status": "PASS",
+      "evidence": "Existing keystore/alias/certificate retained; no replacement key generated"
+    }
+  ],
+  "mandatory_release_gates": [
+    {
+      "requirement": "Customer checkout",
+      "status": "PASS",
+      "evidence": "14 hosted guest checks"
+    },
+    {
+      "requirement": "Shop-owner acceptance",
+      "status": "BLOCKED",
+      "evidence": "Blocked before delivery checkout/acceptance"
+    },
+    {
+      "requirement": "Automatic delivery transfer",
+      "status": "BLOCKED",
+      "evidence": "No hosted Kasii job yet"
+    },
+    {
+      "requirement": "Motorcycle assignment",
+      "status": "BLOCKED",
+      "evidence": "No hosted offer yet"
+    },
+    {
+      "requirement": "Pickup code",
+      "status": "BLOCKED",
+      "evidence": "Assigned-driver hosted test open"
+    },
+    {
+      "requirement": "Customer delivery code",
+      "status": "BLOCKED",
+      "evidence": "Assigned-driver hosted test open"
+    },
+    {
+      "requirement": "Complete delivery lifecycle",
+      "status": "BLOCKED",
+      "evidence": "Hosted journey stopped before order creation"
+    },
+    {
+      "requirement": "Customer delivery tracking",
+      "status": "BLOCKED",
+      "evidence": "Transit/completion live test open"
+    },
+    {
+      "requirement": "Commission recording/reconciliation",
+      "status": "BLOCKED",
+      "evidence": "R3 fixture passes; live synthetic completed-order exclusion still open"
+    },
+    {
+      "requirement": "Authentication/password recovery",
+      "status": "PASS",
+      "evidence": "Four real role logins and actual reset emails"
+    },
+    {
+      "requirement": "Integrated network/restart recovery",
+      "status": "BLOCKED",
+      "evidence": "Component/replay tests pass; integrated live failure test open"
+    },
+    {
+      "requirement": "Duplicate prevention",
+      "status": "PASS",
+      "evidence": "Hosted checkout replay and database unique-source/proof tests"
+    },
+    {
+      "requirement": "Kota/Delivery regression",
+      "status": "PASS",
+      "evidence": "136 tests and GitHub real PostgreSQL/browser/container checks"
+    },
+    {
+      "requirement": "Android physical installation",
+      "status": "PENDING PHYSICAL VERIFICATION",
+      "evidence": "Founder device required"
+    },
+    {
+      "requirement": "Android physical upgrade",
+      "status": "PENDING PHYSICAL VERIFICATION",
+      "evidence": "Founder device required"
+    }
+  ]
+}

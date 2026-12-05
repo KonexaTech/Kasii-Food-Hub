@@ -1,0 +1,20 @@
+{
+  "application": "Kasii Food Hub",
+  "packageId": "za.co.kasiifoodhub.beta",
+  "versionCode": 1002,
+  "previousVersionCode": 1001,
+  "minSdk": 26,
+  "certificateSha256": "f629b343bbe013537fb9b475e592f6f5fe0a1c42c6e06b521e397e361d04e488",
+  "apkSha256": "d7481e4c91aa37c52c46fd78d22df53128e8497daf064296d2f8b6ecdb086349",
+  "iconSha256": "8e2775c52a42dd1f6e2b232889f3530cc89997a657b63276a1f943add6aae411",
+  "iconPixelsMatch": true,
+  "packagedIconEntries": [
+    "res/hc.png"
+  ],
+  "privateStagingUrl": "https://kasii-food-hub-neon-staging.pages.dev/",
+  "nativeSource": "3cf9f18c46006ad3c0970034e4fcb8dc382e9911 plus versionCode/versionName-only override",
+  "signerAndPackagePreserved": true,
+  "physicalInstall": "PENDING PHYSICAL VERIFICATION",
+  "physicalUpgrade": "PENDING PHYSICAL VERIFICATION",
+  "firebaseReferences": false
+}

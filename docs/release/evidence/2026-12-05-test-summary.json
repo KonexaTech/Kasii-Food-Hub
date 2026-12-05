@@ -1,0 +1,36 @@
+{
+  "asOf": "2026-12-05",
+  "kasiiAutomated": {
+    "passed": 81,
+    "failed": 0
+  },
+  "kasiiBrowser": {
+    "passed": 14,
+    "failed": 0
+  },
+  "deliveryAutomated": {
+    "passed": 136,
+    "failed": 0,
+    "lint": "PASS"
+  },
+  "hostedGuestChecks": {
+    "passed": 14,
+    "date": "2026-12-03"
+  },
+  "hostedSourceChecks": {
+    "passed": 6,
+    "date": "2026-12-03"
+  },
+  "realRoleSignIns": {
+    "passed": 4,
+    "date": "2026-12-03"
+  },
+  "hostedDeliveryJourney": {
+    "status": "BLOCKED",
+    "lastAttempt": "FAIL at road quotation before order creation",
+    "runtimeDefect": "Unsupported redirect:error; repaired to manual with credential-redirect regression",
+    "currentBlocker": "Expired explicitly time-limited Access credential; renewal pending"
+  },
+  "physicalInstall": "PENDING PHYSICAL VERIFICATION",
+  "physicalUpgrade": "PENDING PHYSICAL VERIFICATION"
+}
