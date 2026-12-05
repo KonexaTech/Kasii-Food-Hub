@@ -26,7 +26,7 @@ const latitude = n => Number.isFinite(n) && Math.abs(n) <= 90;
 const longitude = n => Number.isFinite(n) && Math.abs(n) <= 180;
 function authorizedQuote(row, now) {
   if (!row || row.approved !== true || row.fulfillment_type !== "delivery" ||
-      !["ready_for_collection", "out_for_delivery"].includes(row.status) ||
+      !["accepted", "preparing", "ready_for_collection", "out_for_delivery"].includes(row.status) ||
       row.dispatch_ready !== true || !cleanSubject(row.customer_subject) ||
       !cleanSubject(row.owner_subject) || !cleanSubject(row.approved_by) ||
       !Number.isFinite(Date.parse(row.approved_at)) || Date.parse(row.approved_at) > now ||
@@ -83,7 +83,7 @@ export async function eligibleDeliverySnapshot(env,withDb,orderId,now=Date.now()
       return json({ error: "delivery_not_eligible" }, 409);
     return json({ delivery: {
       source_app: source, source_order_id: String(row.id).toLowerCase(),
-      delivery_eligible: true, fulfillment: "delivery", status: "ready",
+      delivery_eligible: true, fulfillment: "delivery", status: ["ready_for_collection","out_for_delivery"].includes(row.status)?"ready":row.status,
       currency: "ZAR", payment_verified: row.payment_verified === true,
       cash_on_delivery_approved: row.cash_on_delivery_approved === true,
       customer_subject: source + ":" + issuer + ":" + row.customer_subject,

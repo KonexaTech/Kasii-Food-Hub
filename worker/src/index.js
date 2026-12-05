@@ -3,7 +3,9 @@ import { deliveryOrderLookup } from "./delivery-source-orders.js";
 import { neonApi } from "./neon-api.js";
 import { Client } from "pg";
 import { assertNeonConnectionTarget } from "./neon-host.js";
-import { verifiedNeonSubject } from "./neon-auth.js";
+import { orderSubject } from './order-identity.js';
+import { issueGuestSession, verifiedGuestSubject } from './guest-session.js';
+import { drainDeliveryQueue } from './delivery-queue.js';
 
 // Neon-only API. Database credentials stay in Worker secrets.
 const json = (body, status = 200, headers = {}) =>
@@ -16,6 +18,14 @@ function allowedOrigin(origin, env) {
   origins.push("https://kasii-food-hub-neon-staging.pages.dev");
   return origins.includes(origin) ? origin : null;
 }
+async function boundedRequest(request) {
+  if(!request.body)return request;
+  const reader=request.body.getReader(),chunks=[];let size=0;
+  try{for(;;){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>65536){await reader.cancel();return null;}chunks.push(value);}}
+  finally{reader.releaseLock();}
+  const bytes=new Uint8Array(size);let offset=0;for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.byteLength;}
+  return new Request(request.url,{method:request.method,headers:request.headers,body:bytes});
+}
 
 async function withDb(env, callback, request = null) {
   const connectionString = env.HYPERDRIVE?.connectionString || env.DATABASE_URL;
@@ -25,15 +35,24 @@ async function withDb(env, callback, request = null) {
   const client = new Client({ connectionString, connectionTimeoutMillis: 5000 });
   try {
     await client.connect();
-    const subject = request ? await verifiedNeonSubject(request, env) : null;
+    const subject = request ? await orderSubject(request, env) : null;
     await client.query("SELECT set_config('app.current_subject', $1, false)", [subject || ""]);
+    await client.query("SELECT set_config('app.delivery_service', 'off', false)");
     return await callback(client);
   }
   finally { await client.end().catch(() => {}); }
 }
 
+// This wrapper is used only by authenticated internal handlers and the scheduler.
+// Browser API requests always use the request-scoped wrapper above.
+async function withDeliveryDb(env,callback){return withDb(env,async db=>{
+  await db.query("SELECT set_config('app.delivery_service','on',false)");
+  return callback(db);
+});}
+
 export default {
-  async fetch(request, env) {
+  async scheduled(_event,env,ctx){ctx.waitUntil(drainDeliveryQueue(env,withDeliveryDb));},
+  async fetch(request, env, ctx) {
     const origin = request.headers.get("origin");
     const permittedOrigin = allowedOrigin(origin, env);
     const headers = permittedOrigin ? { "access-control-allow-origin": permittedOrigin, "vary": "Origin" } : {};
@@ -42,6 +61,8 @@ export default {
       return new Response(null, { status: 204, headers: { ...headers, "access-control-allow-methods": "GET, POST, PATCH, OPTIONS", "access-control-allow-headers": "content-type, authorization" } });
     if (!["GET", "POST", "PATCH"].includes(request.method)) return json({ error: "Method not allowed" }, 405, headers);
     const path = new URL(request.url).pathname;
+    try{request=await boundedRequest(request);if(!request)return json({error:'Request exceeds 64KB'},413,headers);}
+    catch{return json({error:'Invalid request stream'},400,headers);}
     if (path === "/health" && request.method === "GET") {
       if (env.NEON_ONLY_MODE !== "true") return json({ status: "unavailable", database: "not_checked" }, 503, headers);
       try {
@@ -53,6 +74,18 @@ export default {
       }
     }
     if (env.NEON_ONLY_MODE !== "true") return json({ error: "Neon-only mode not configured" }, 503, headers);
+
+    if (['/api/guest-session','/api/guest-session/logout'].includes(path) && request.method === 'POST') {
+      if (!permittedOrigin || request.headers.get('sec-fetch-site') === 'cross-site')
+        return json({error:'Same-origin request required'},403,headers);
+      if(path.endsWith('/logout'))return json({guest:false},200,{...headers,'set-cookie':'__Host-kfh_guest=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Strict'});
+      try {
+        const existing = await verifiedGuestSubject(request, env);
+        if (existing) return json({guest:true},200,headers);
+        const session = await issueGuestSession(env);
+        return json({guest:true},201,{...headers,'set-cookie':session.cookie});
+      } catch { return json({error:'Guest checkout unavailable'},503,headers); }
+    }
 
     const workerOrigin = new URL(request.url).origin;
     const authBase = (env.NEON_AUTH_URL || env.NEON_AUTH_BASE_URL || "").replace(/\/$/, "");
@@ -81,12 +114,14 @@ export default {
     }
     if (request.method === "GET" && path === "/health") return json({ status: "ok", service: "kasii-food-hub-api", database: "not_checked" }, 200, headers);
 
-    if(path === "/internal/delivery/events") return deliveryEvents(request, env, withDb);
-    if(path.startsWith("/internal/delivery/orders/")) return deliveryOrderLookup(request, env, withDb);
+    if(path === "/internal/delivery/events") return deliveryEvents(request, env, withDeliveryDb);
+    if(path.startsWith("/internal/delivery/orders/")) return deliveryOrderLookup(request, env, withDeliveryDb);
     if (!path.startsWith("/api/")) return json({ error: "Not found" }, 404, headers);
     try {
       const response = await neonApi(request, env, (environment, callback) => withDb(environment, callback, request));
       if (!response) return json({ error: "Not found" }, 404, headers);
+      if(response.ok && request.method==='PATCH' && /^\/api\/owner\/orders\/[a-f0-9-]+\/status$/.test(path) && ctx?.waitUntil)
+        ctx.waitUntil(drainDeliveryQueue(env,withDeliveryDb));
       const result = new Response(response.body, response);
       Object.entries(headers).forEach(([key, value]) => result.headers.set(key, value));
       return result;

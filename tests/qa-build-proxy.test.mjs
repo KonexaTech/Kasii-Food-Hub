@@ -14,7 +14,7 @@ async function mockedFetch(handler,run){const old=globalThis.fetch;globalThis.fe
 test('QA transport keeps session cookies at own Auth upstream, preserves HttpOnly and passes only JWT to API',async()=>{
  const calls=[];
  await mockedFetch(async(input,options)=>{calls.push({url:String(input),headers:new Headers(options.headers)});return new Response('{}',{headers:{'set-cookie':'__Secure-session=fixture; Domain=auth.example; Path=/neondb/auth; HttpOnly; Secure; SameSite=None; Partitioned'}});},async()=>{
-  const auth=await worker.fetch(new Request(target.siteOrigin+'/auth/token',{headers:{Cookie:'__Secure-session=fixture'}}),{});
+  const auth=await worker.fetch(new Request(target.siteOrigin+'/auth/token',{headers:{Cookie:'__Secure-session=fixture; CF_Authorization=private-access-fixture; __Host-kfh_guest=private-guest-fixture'}}),{});
   assert.equal(calls[0].url,target.authUrl+'/token');assert.equal(calls[0].headers.get('cookie'),'__Secure-session=fixture');
   const cookie=auth.headers.get('set-cookie');assert.match(cookie,/HttpOnly/);assert.match(cookie,/Secure/);assert.match(cookie,/SameSite=Lax/);assert.match(cookie,/Path=\//);assert.doesNotMatch(cookie,/Domain=|Partitioned/);
   await worker.fetch(new Request(target.siteOrigin+'/api/me',{headers:{Authorization:'Bearer fixture-signed-jwt',Cookie:'__Secure-session=fixture','CF-Access-Jwt-Assertion':'access-fixture'}}),bound);
@@ -47,8 +47,9 @@ test('API health exposes only a valid public deployment source marker',async()=>
 test('separate QA build preserves production configuration and contains only app-specific public targets',async()=>{
  const root=await mkdtemp(join(tmpdir(),'konexa-qa-build-'));const actual=resolve('.');
  try{
-  for(const dir of ['scripts','staging','worker'])await mkdir(join(root,dir));
-  const files=['neon-customer.html','neon-owner.html','neon-admin.html','neon-password-reset.html','neon-reset-password.html','neon-app.js','menu-text.mjs','premium.css','icon.svg','manifest.json','app-config.js','staging/qa-targets.json','staging/qa-proxy.js','worker/wrangler.jsonc'];
+  for(const dir of ['scripts','staging','worker','assets/meals'])await mkdir(join(root,dir),{recursive:true});
+  const files=['neon-customer.html','neon-owner.html','neon-admin.html','neon-password-reset.html','neon-reset-password.html','neon-app.js','menu-text.mjs','marketplace-ui.js','checkout-ui.js','owner-settings-ui.js','finance-ui.js','tracking-ui.js','vendor/neon-auth.js','premium.css','icon.svg','icon.png','assets/meals/meal-1.jpg','assets/meals/meal-2.jpg','assets/meals/meal-3.jpg','assets/meals/meal-4.jpg','manifest.json','app-config.js','staging/qa-targets.json','staging/qa-proxy.js','worker/wrangler.jsonc'];
+  await mkdir(join(root,'vendor'),{recursive:true});
   for(const file of files)await copyFile(join(actual,file),join(root,file));
   const before=await readFile(join(root,'app-config.js'),'utf8');
   const built=await buildQa(root,sourceCommit);

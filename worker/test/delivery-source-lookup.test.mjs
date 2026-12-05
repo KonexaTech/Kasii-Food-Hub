@@ -68,7 +68,7 @@ test("kasii validated trusted order returns exact-source motorcycle job and no p
 test("kasii lookup denies missing quote and invalid, unapproved, unpaid, early or mismatched snapshots", async () => {
   assert.equal((await call(null)).response.status, 404);
   for (const patch of [
-    { approved: false }, { fulfillment_type: "pickup" }, { status: "pending" }, { status: "preparing" },
+    { approved: false }, { fulfillment_type: "pickup" }, { status: "pending" },
     { status: "completed" }, { dispatch_ready: false }, { payment_verified: false },
     { payment_verified: false, cash_on_delivery_approved: false },
     { fee_cents: 100 }, { payout_cents: 50000 },
@@ -80,6 +80,9 @@ test("kasii lookup denies missing quote and invalid, unapproved, unpaid, early o
     const r = await call({ ...valid(), ...patch });
     assert.equal(r.response.status, 409, JSON.stringify(patch));
   }
+});
+test("accepted and preparing snapshots retain their stage for early assignment without claiming pickup readiness",async()=>{
+ for(const status of ["accepted","preparing"]){const r=await call({...valid(),status});assert.equal(r.response.status,200);assert.equal(r.body.delivery.status,status);}
 });
 test("kasii lookup fails closed when quote schema/DB access unavailable", async () => {
   const response = await deliveryOrderLookup(req(), env,

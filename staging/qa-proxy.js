@@ -31,6 +31,8 @@ async function authProxy(request, url) {
     const value = request.headers.get(key);
     if (value) headers.set(key, value);
   }
+  const authCookies=(request.headers.get('cookie')||'').split(';').map(part=>part.trim()).filter(part=>part&&!/^cf_/i.test(part.split('=')[0])&&!part.startsWith('__Host-kfh_guest='));
+  if(authCookies.length)headers.set('cookie',authCookies.join('; '));else headers.delete('cookie');
   if (origin) headers.set("origin", origin);
   const target = new URL(AUTH_UPSTREAM + url.pathname.slice("/auth".length) + url.search);
   const response = await fetch(target, {
@@ -79,9 +81,14 @@ return {
     const origin = request.headers.get("Origin");
     if (origin && origin !== url.origin)
       return new Response("Origin not allowed", {status:403});
-    // Forward only API request headers; never forward Access tokens or session cookies.
+    if (MUTATING.has(request.method) && request.headers.get('sec-fetch-site') === 'cross-site')
+      return new Response('Cross-site request denied', {status:403});
+    // Forward only the guest customer cookie. Access and Neon cookies stay out of the API.
     const headers = new Headers();
     for(const key of ['accept','content-type','authorization']){const value=request.headers.get(key);if(value)headers.set(key,value);}
+    const guestCookies=(request.headers.get('cookie')||'').split(';').map(x=>x.trim()).filter(x=>x.startsWith('__Host-kfh_guest='));
+    if(guestCookies.length===1)headers.set('cookie',guestCookies[0]);
+    if(origin)headers.set('origin',origin);
     const upstream = new URL(url.pathname + url.search, API_UPSTREAM);
     const response = await env.QA_API.fetch(upstream.href, {
       method: request.method,
@@ -91,6 +98,10 @@ return {
     });
     const resultHeaders = new Headers(response.headers);
     resultHeaders.delete("set-cookie");
+    if(['/api/guest-session','/api/guest-session/logout'].includes(url.pathname)){
+      const cookies=response.headers.getSetCookie?.()||[response.headers.get('set-cookie')].filter(Boolean);
+      for(const cookie of cookies)if(cookie.startsWith('__Host-kfh_guest=')&&/; HttpOnly;/i.test(cookie)&&/; Secure;/i.test(cookie))resultHeaders.append('set-cookie',cookie);
+    }
     resultHeaders.set("cache-control", "no-store");
     return new Response(response.body, {status:response.status, headers:resultHeaders});
   }

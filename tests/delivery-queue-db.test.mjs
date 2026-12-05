@@ -1,0 +1,52 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {readFile,readdir} from 'node:fs/promises';import {PGlite} from '@electric-sql/pglite';
+import {createHash,createHmac} from 'node:crypto';
+import {drainDeliveryQueue} from '../worker/src/delivery-queue.js';
+import {deliveryEvents} from '../worker/src/delivery-events.js';
+import {deliveryProof} from '../worker/src/delivery-proofs.js';
+const shop='10000000-0000-4000-8000-000000000001',job='20000000-0000-4000-8000-000000000001';
+const secret='SYNTHETIC-ONLY-integration-key-over-32-bytes';
+const env={DELIVERY_SOURCE_LOOKUP_ENABLED:'true',DELIVERY_LOOKUP_TOKEN:secret,DELIVERY_DISPATCH_ENABLED:'true',DELIVERY_INTAKE_SECRET:secret,DELIVERY_SERVICE_URL:'https://delivery.example.test',NEON_AUTH_URL:'https://auth.example.test',DELIVERY_CALLBACKS_ENABLED:'true',DELIVERY_CALLBACK_SECRET:secret};
+test('accepted delivery queues atomically; restricted service retries lost acknowledgements, pins callbacks and synchronizes verified completion',async t=>{
+ const db=new PGlite();try{
+  await db.exec('CREATE ROLE kfh_worker NOSUPERUSER NOBYPASSRLS');
+  for(const file of (await readdir(new URL('../neon/migrations/',import.meta.url))).filter(f=>/^\d{3}_.*\.sql$/.test(f)).sort())await db.exec(await readFile(new URL('../neon/migrations/'+file,import.meta.url),'utf8'));
+  await db.exec('GRANT USAGE ON SCHEMA public TO kfh_worker; GRANT SELECT,INSERT,UPDATE ON ALL TABLES IN SCHEMA public TO kfh_worker');
+  await db.query("INSERT INTO kfh_shops(id,owner_subject,name,area,approved) VALUES($1,'owner','UNIT TEST kitchen','Newcastle',true)",[shop]);
+  const quote=(await db.query("INSERT INTO kfh_checkout_quotes(customer_subject,shop_id,fulfillment_type,snapshot) VALUES('buyer',$1,'delivery','{}') RETURNING id",[shop])).rows[0].id;
+  const id=(await db.query("INSERT INTO kfh_orders(order_number,shop_id,customer_subject,customer_name,customer_phone,area,fulfillment_type,subtotal_cents,delivery_cents,total_cents,test_order,checkout_quote_id) VALUES('UNIT TEST',$1,'buyer','UNIT TEST','UNIT TEST','Newcastle','delivery',6500,2000,8500,true,$2) RETURNING id",[shop,quote])).rows[0].id;
+  await db.query("INSERT INTO kfh_delivery_quotes(order_id,pickup_lat,pickup_lon,dropoff_lat,dropoff_lon,route_distance_m,distance_method,weight_grams,fee_cents,payout_cents,approved_by) VALUES($1,-27.75,29.93,-27.76,29.94,1500,'gps_straight_line_estimate',850,2000,1500,'test')",[id]);
+  assert.equal((await db.query('SELECT * FROM kfh_delivery_queue')).rows.length,0);
+  await db.query("UPDATE kfh_orders SET status='accepted' WHERE id=$1",[id]);
+  await db.query("UPDATE kfh_orders SET status='accepted' WHERE id=$1",[id]);
+  assert.equal((await db.query('SELECT * FROM kfh_delivery_queue')).rows.length,1);
+  await assert.rejects(db.query("UPDATE kfh_orders SET status='rejected' WHERE id=$1",[id]),/confirmed courier cancellation/);
+  let queue=Promise.resolve();const scoped=(subject,service)=>async(_,fn)=>{let release;const previous=queue;queue=new Promise(r=>release=r);await previous;try{await db.exec('SET ROLE kfh_worker');await db.query("SELECT set_config('app.current_subject',$1,false),set_config('app.delivery_service',$2,false)",[subject,service?'on':'off']);return await fn(db);}finally{await db.exec('RESET ROLE');release();}};
+  const system=scoped('',true),outsider=scoped('outsider',false),owner=scoped('owner',false),buyer=scoped('buyer',false);
+  assert.equal(await outsider(env,async c=>(await c.query('SELECT * FROM kfh_delivery_queue')).rows.length),0);
+  let calls=0;const remote=new Map();
+  t.mock.method(globalThis,'fetch',async(url,options)=>{
+   if(url.endsWith('/source-verification'))return Response.json({pin:'123456',purpose:JSON.parse(options.body).purpose,expires_in:900});
+   calls++;const key=JSON.parse(options.body).source_order_id;remote.set(key,job);if(calls===1)throw Error('SYNTHETIC lost ack after remote commit');return Response.json({job_id:job,status:'searching'});
+  });
+  assert.equal((await drainDeliveryQueue({...env,DELIVERY_DISPATCH_ENABLED:'false'},system)).disabled,true);assert.equal(calls,0);
+  assert.deepEqual(await drainDeliveryQueue(env,system),{attempted:1,sent:0,disabled:false});assert.equal(remote.size,1);
+  await db.query("UPDATE kfh_delivery_queue SET next_attempt_at=now()-interval '1 minute'");
+  const results=await Promise.all([drainDeliveryQueue(env,system),drainDeliveryQueue(env,system)]);
+  assert.equal(results.reduce((n,r)=>n+r.sent,0),1);assert.equal(remote.size,1);
+  assert.equal((await db.query('SELECT * FROM kfh_delivery_dispatches')).rows.length,1);
+  await db.query("UPDATE kfh_orders SET status='preparing' WHERE id=$1",[id]);await db.query("UPDATE kfh_orders SET status='ready_for_collection' WHERE id=$1",[id]);
+  assert.equal((await deliveryProof(env,outsider,id,'outsider','handover')).status,404);
+  assert.equal((await deliveryProof(env,buyer,id,'buyer','collection')).status,404);
+  assert.equal((await deliveryProof(env,owner,id,'owner','collection')).status,200);
+  assert.equal((await deliveryProof(env,buyer,id,'buyer','handover')).status,200);
+  const eventId=crypto.randomUUID(),occurred=new Date().toISOString();
+  const callback=async jobId=>{const body=JSON.stringify({version:1,event_id:eventId,sequence:'20',source_order_id:id,job_id:jobId,status:'delivered',occurred_at:occurred}),timestamp=String(Math.floor(Date.now()/1000));const canonical=['konexa-delivery-events-v1','POST','/internal/delivery/events','kasii',timestamp,createHash('sha256').update(body).digest('hex')].join('\n');return deliveryEvents(new Request('https://kasii.test/internal/delivery/events',{method:'POST',body,headers:{'x-konexa-source':'kasii','x-konexa-delivery-timestamp':timestamp,'x-konexa-delivery-signature':'v1='+createHmac('sha256',secret).update(canonical).digest('hex')}}),env,system);};
+  assert.equal((await callback(shop)).status,409);
+  assert.equal((await callback(job)).status,200);
+  assert.equal((await callback(job)).status,200);
+  const order=(await db.query('SELECT status,completion_verified FROM kfh_orders WHERE id=$1',[id])).rows[0];assert.deepEqual(order,{status:'completed',completion_verified:true});
+  assert.equal((await db.query('SELECT * FROM kfh_commissions_v2')).rows.length,0,'synthetic delivery is excluded from genuine finance');
+  assert.equal((await db.query('SELECT * FROM kfh_delivery_events')).rows.length,1);
+ }finally{await db.close();}
+});

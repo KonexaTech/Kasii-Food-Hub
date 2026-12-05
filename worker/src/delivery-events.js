@@ -24,9 +24,10 @@ export async function deliveryEvents(request,env,withDb){
  if(!data||typeof data!=='object'||Array.isArray(data)||Object.keys(data).length!==fields.length||fields.some(k=>!Object.hasOwn(data,k))||data.version!==1||typeof data.event_id!=='string'||!uuid.test(data.event_id)||typeof data.source_order_id!=='string'||!uuid.test(data.source_order_id)||typeof data.job_id!=='string'||!uuid.test(data.job_id)||typeof data.sequence!=='string'||!/^\d{1,19}$/.test(data.sequence)||BigInt(data.sequence)<1n||BigInt(data.sequence)>9223372036854775807n||!states.includes(data.status)||typeof data.occurred_at!=='string'||!/^\d{4}-\d{2}-\d{2}T/.test(data.occurred_at)||!Number.isFinite(Date.parse(data.occurred_at)))return json({error:'Invalid callback'},400);
  try{return await withDb(env,async db=>{
   await db.query('BEGIN');try{
-   const order=(await db.query('SELECT id,fulfillment_type FROM '+prefix+'_orders WHERE id=$1 FOR UPDATE',[data.source_order_id])).rows[0];
+   const order=(await db.query('SELECT id,fulfillment_type,status,checkout_quote_id,customer_subject,shop_id,test_order FROM '+prefix+'_orders WHERE id=$1 FOR UPDATE',[data.source_order_id])).rows[0];
    if(!order||order.fulfillment_type!=='delivery'){await db.query('ROLLBACK');return json({error:'Delivery order not found'},404);}
    const dispatched=(await db.query('SELECT job_id,intake_status FROM '+prefix+'_delivery_dispatches WHERE order_id=$1',[data.source_order_id])).rows[0];
+   if(order.checkout_quote_id&&!dispatched){await db.query('ROLLBACK');return json({error:'Dispatch acknowledgement pending; retry callback'},503);}
    if(dispatched&&dispatched.job_id!==data.job_id){await db.query('ROLLBACK');return json({error:'Delivery job conflict'},409);}
    const previous=(await db.query('SELECT payload_hash FROM '+prefix+'_delivery_events WHERE event_id=$1',[data.event_id])).rows[0];
    if(previous){await db.query('ROLLBACK');return previous.payload_hash===digest?json({acknowledged_event_id:data.event_id}):json({error:'Event identity conflict'},409);}
@@ -37,6 +38,18 @@ export async function deliveryEvents(request,env,withDb){
    if(newer&&current&&((['delivered','cancelled','failed'].includes(current.status)&&data.status!==current.status)||(!['cancelled','failed'].includes(data.status)&&states.indexOf(data.status)<states.indexOf(current.status)))){await db.query('ROLLBACK');return json({error:'Delivery state conflict'},409);}
    await db.query('INSERT INTO '+prefix+'_delivery_events(event_id,order_id,job_id,sequence,status,occurred_at,payload_hash) VALUES($1,$2,$3,$4,$5,$6,$7)',[data.event_id,data.source_order_id,data.job_id,data.sequence,data.status,data.occurred_at,digest]);
    if(newer)await db.query('INSERT INTO '+prefix+'_delivery_state(order_id,job_id,sequence,status,occurred_at) VALUES($1,$2,$3,$4,$5) ON CONFLICT(order_id) DO UPDATE SET sequence=EXCLUDED.sequence,status=EXCLUDED.status,occurred_at=EXCLUDED.occurred_at',[data.source_order_id,data.job_id,data.sequence,data.status,data.occurred_at]);
+   if(newer&&order.checkout_quote_id&&['collected','enroute','delivered'].includes(data.status)){
+    if(!['ready_for_collection','out_for_delivery','completed'].includes(order.status)){await db.query('ROLLBACK');return json({error:'Restaurant readiness conflict'},409);}
+    const transition=async next=>{
+     await db.query('UPDATE kfh_orders SET status=$2,updated_at=now() WHERE id=$1',[order.id,next]);
+     await db.query("INSERT INTO kfh_order_status_events(order_id,previous_status,new_status,actor_subject,actor_role,note) VALUES($1,$2,$3,'system:konexa-delivery','system','Verified courier status')",[order.id,order.status,next]);order.status=next;
+    };
+    if(order.status==='ready_for_collection')await transition('out_for_delivery');
+    if(data.status==='delivered'&&order.status!=='completed'){
+     await db.query("UPDATE kfh_orders SET completion_verified=true,commission_eligible=(test_order=false AND EXISTS(SELECT 1 FROM kfh_shops WHERE id=kfh_orders.shop_id AND approved=true)) WHERE id=$1",[order.id]);
+     await transition('completed');
+    }
+   }
    if(newer&&data.status!==(current?.status||dispatched?.intake_status))await notifyDelivery(db,data.source_order_id,data.status);
    await db.query('COMMIT');return json({acknowledged_event_id:data.event_id});
   }catch(error){await db.query('ROLLBACK');throw error;}
