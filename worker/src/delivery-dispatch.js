@@ -1,4 +1,4 @@
-import {deliveryRequest} from './delivery-client.js';
+import {deliveryRequest,privateAccessReady} from './delivery-client.js';
 import {notifyDelivery} from './delivery-notifications.js';
 import {eligibleDeliverySnapshot} from './delivery-source-orders.js';
 const prefix='kfh',source='kasii',path='/v1/delivery/jobs';
@@ -6,6 +6,7 @@ const json=(body,status=200)=>Response.json(body,{status,headers:{'cache-control
 const states=['searching','assigned','ready','collected','enroute','delivered','cancelled','failed'];
 const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
 function config(env){
+ if(!privateAccessReady(env))return null;
  if(env.DELIVERY_SOURCE_LOOKUP_ENABLED!=='true'||typeof env.DELIVERY_LOOKUP_TOKEN!=='string'||new TextEncoder().encode(env.DELIVERY_LOOKUP_TOKEN).length<32)return null;
  if(env.DELIVERY_DISPATCH_ENABLED!=='true'||typeof env.DELIVERY_INTAKE_SECRET!=='string'||new TextEncoder().encode(env.DELIVERY_INTAKE_SECRET).length<32)return null;
  try{const url=new URL(env.DELIVERY_SERVICE_URL);if(url.protocol!=='https:'||url.username||url.password||url.search||url.hash||url.pathname!=='/')return null;return url.origin;}catch{return null;}

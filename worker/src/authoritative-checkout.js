@@ -1,3 +1,4 @@
+import {privateAccessReady} from './delivery-client.js';
 import {roadRoute} from './road-routing.js';
 import {priceCart,deliveryQuote,CheckoutError,gpsDistanceMeters} from './fulfillment.js';
 const areas=['Newcastle','Newcastle CBD','Madadeni Section 1','Madadeni Section 2','Madadeni Section 3','Madadeni Section 4','Madadeni Section 5','Madadeni Section 6','Madadeni Section 7','Osizweni','Other Newcastle area'];
@@ -36,7 +37,7 @@ export async function authoritativeCheckout(request,env,withDb,subject){
     const menu=(await db.query('SELECT id,name,price_cents,available,stock_quantity,package_weight_grams,customizations FROM kfh_menu_items WHERE shop_id=$1 AND id=ANY($2::uuid[])',[shopId,items.map(i=>i.itemId)])).rows;
     const cart=priceCart(items,menu);let delivery=null;
     if(data.fulfillmentType==='delivery'){
-     if(env.DELIVERY_DISPATCH_ENABLED!=='true')throw new CheckoutError('Motorcycle delivery is not enabled for this staging candidate');
+     if(env.DELIVERY_DISPATCH_ENABLED!=='true'||!privateAccessReady(env))throw new CheckoutError('Motorcycle delivery is not enabled for this staging candidate');
      let tariff;try{tariff=JSON.parse(env.DELIVERY_STAGING_TARIFF);}catch{throw new CheckoutError('Delivery tariff is not configured');}
      if(tariff.test_only!==true)throw new CheckoutError('Only synthetic staging quotations are supported');
      const centre={lat:-27.7577,lng:29.9318};
@@ -70,7 +71,7 @@ export async function authoritativeCheckout(request,env,withDb,subject){
     const rows=(await db.query('SELECT id,name,price_cents,available,stock_quantity,package_weight_grams,customizations FROM kfh_menu_items WHERE shop_id=$1 AND id=ANY($2::uuid[]) ORDER BY id FOR UPDATE',[shop.id,snapshot.lines.map(i=>i.itemId)])).rows;
     const current=priceCart(snapshot.lines,rows);
     if(await fingerprint(current)!==await fingerprint({lines:snapshot.lines,subtotalCents:snapshot.subtotalCents,weightGrams:snapshot.weightGrams}))throw new CheckoutError('Menu changed; request a new quotation');
-    if(snapshot.delivery&&env.DELIVERY_DISPATCH_ENABLED!=='true')throw new CheckoutError('Delivery is temporarily unavailable');
+    if(snapshot.delivery&&(env.DELIVERY_DISPATCH_ENABLED!=='true'||!privateAccessReady(env)))throw new CheckoutError('Delivery is temporarily unavailable');
     const order=(await db.query(`INSERT INTO kfh_orders(order_number,shop_id,customer_subject,customer_name,customer_phone,area,delivery_address,fulfillment_type,subtotal_cents,delivery_cents,total_cents,test_order,client_request_id,checkout_quote_id,checkout_fingerprint,package_weight_grams)
       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,true,$12,$13,$14,$15) RETURNING id,order_number,status,total_cents`,['KFH-'+crypto.randomUUID().slice(0,12).toUpperCase(),shop.id,subject,details.customerName,details.customerPhone,details.area,details.deliveryAddress||null,quote.fulfillment_type,snapshot.subtotalCents,snapshot.delivery?.feeCents||0,snapshot.totalCents,details.requestId,quote.id,hash,snapshot.weightGrams])).rows[0];
     await db.query("SELECT set_config('app.reserve_order',$1,true)",[order.id]);
