@@ -18,19 +18,22 @@ export function bindAuthoritativeCheckout({api,out,readOrder,onOrder}){
  form.addEventListener('input',invalidate);window.addEventListener('kasii:cart-changed',invalidate);
  for(const control of document.querySelectorAll('#shop,#item'))control.addEventListener('change',invalidate);
  form.onsubmit=async event=>{
-  event.preventDefault();await ready;submit.disabled=true;
+  event.preventDefault();await ready;const operationEpoch=epoch;const current=()=>operationEpoch===epoch;submit.disabled=true;
   try{
    if(!pending){
     const details=readOrder();const {quote}=await api('/api/quotes','POST',{shopId:details.shopId,items:details.items,fulfillmentType:details.fulfillmentType,destination:details.destination});
+    if(!current())return;
     pending={state:'quoted',body:{requestId:crypto.randomUUID(),quoteId:quote.id,customerName:details.customerName,customerPhone:details.customerPhone,area:details.area,deliveryAddress:details.deliveryAddress},summary:{lines:quote.snapshot.lines,totalCents:quote.snapshot.totalCents,weightGrams:quote.snapshot.weightGrams,expiresAt:quote.expires_at,delivery:quote.snapshot.delivery}};
-    await save();out({message:'Review the quotation, then confirm the order. All staging orders are synthetic; no payment is collected.',...pending.summary});label();return;
+    await save();if(!current())return;out({message:'Review the quotation, then confirm the order. All staging orders are synthetic; no payment is collected.',...pending.summary});label();return;
    }
-   pending.state='uncertain';await save();label();
-   const response=await api('/api/checkout','POST',pending.body);pending=null;await save();label();onOrder(response.order);out(response);
+   pending.state='uncertain';await save();if(!current())return;label();
+   const response=await api('/api/checkout','POST',pending.body);if(!current())return;pending=null;await save();if(!current())return;label();onOrder(response.order);out(response);
   }catch(error){
+   if(!current())return;
    if(pending?.state==='uncertain'&&[400,403,404,409,422].includes(error.status)){pending=null;await save().catch(()=>{});}
+   if(!current())return;
    label();out('Checkout: '+(error?.message||'Unable to confirm. Retry the previous checkout.'));
-  }finally{submit.disabled=false;}
+  }finally{if(current())submit.disabled=false;}
  };
  return {clear(){epoch++;pending=null;save().catch(()=>{});label();}};
 }
