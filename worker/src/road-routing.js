@@ -11,7 +11,7 @@ export async function roadRoute(env,db,pickup,destination){
  const lease=(await db.query("UPDATE kfh_route_provider_state SET last_request_at=clock_timestamp() WHERE provider=$1 AND last_request_at<clock_timestamp()-interval '1 second' RETURNING provider",[provider])).rows.length;
  if(!lease)throw new CheckoutError('Road quotation is busy; retry shortly');
  let data,upstreamStatus=null;const started=Date.now();try{
-  const response=await fetch('https://routing.openstreetmap.de/routed-car/route/v1/driving/'+coords[0]+','+coords[1]+';'+coords[2]+','+coords[3]+'?overview=false&alternatives=false&steps=false',{headers:{accept:'application/json','user-agent':'KasiiFoodHubPrivateStaging/1.0'},redirect:'error',signal:AbortSignal.timeout(15000)});
+  const response=await fetch('https://routing.openstreetmap.de/routed-car/route/v1/driving/'+coords[0]+','+coords[1]+';'+coords[2]+','+coords[3]+'?overview=false&alternatives=false&steps=false',{headers:{accept:'application/json','user-agent':'KasiiFoodHubPrivateStaging/1.0'},redirect:'manual',signal:AbortSignal.timeout(15000)});
   upstreamStatus=response.status;
   if(!response.ok){await response.body?.cancel();throw Error('Routing unavailable');}
   const reader=response.body.getReader();let size=0,parts=[];try{for(;;){const {value,done}=await reader.read();if(done)break;size+=value.byteLength;if(size>16384)throw Error('Invalid route response');parts.push(value);}}finally{await reader.cancel().catch(()=>{});}
