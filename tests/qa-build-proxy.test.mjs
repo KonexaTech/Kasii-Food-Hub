@@ -48,7 +48,7 @@ test('separate QA build preserves production configuration and contains only app
  const root=await mkdtemp(join(tmpdir(),'konexa-qa-build-'));const actual=resolve('.');
  try{
   for(const dir of ['scripts','staging','worker','assets/meals'])await mkdir(join(root,dir),{recursive:true});
-  const files=['neon-customer.html','neon-owner.html','neon-admin.html','neon-password-reset.html','neon-reset-password.html','neon-app.js','menu-text.mjs','marketplace-ui.js','checkout-ui.js','owner-settings-ui.js','finance-ui.js','tracking-ui.js','vendor/neon-auth.js','premium.css','icon.svg','icon.png','assets/meals/meal-1.jpg','assets/meals/meal-2.jpg','assets/meals/meal-3.jpg','assets/meals/meal-4.jpg','manifest.json','app-config.js','staging/qa-targets.json','staging/qa-proxy.js','worker/wrangler.jsonc'];
+  const files=['neon-customer.html','neon-owner.html','neon-admin.html','neon-password-reset.html','neon-reset-password.html','neon-app.js','menu-text.mjs','marketplace-ui.js','checkout-ui.js','checkout-vault.js','owner-settings-ui.js','finance-ui.js','tracking-ui.js','vendor/neon-auth.js','premium.css','icon.svg','icon.png','assets/meals/meal-1.jpg','assets/meals/meal-2.jpg','assets/meals/meal-3.jpg','assets/meals/meal-4.jpg','manifest.json','app-config.js','staging/qa-targets.json','staging/qa-proxy.js','worker/wrangler.jsonc'];
   await mkdir(join(root,'vendor'),{recursive:true});
   for(const file of files)await copyFile(join(actual,file),join(root,file));
   const before=await readFile(join(root,'app-config.js'),'utf8');
