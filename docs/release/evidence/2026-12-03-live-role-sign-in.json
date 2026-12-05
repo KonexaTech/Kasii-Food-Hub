@@ -1,0 +1,29 @@
+{
+  "at": "2026-12-03T16:05:45.863Z",
+  "checks": [
+    {
+      "app": "kasii",
+      "role": "owner",
+      "verifiedSignIn": true,
+      "roleCorrect": true
+    },
+    {
+      "app": "kasii",
+      "role": "admin",
+      "verifiedSignIn": true,
+      "roleCorrect": true
+    },
+    {
+      "app": "delivery",
+      "role": "admin",
+      "verifiedSignIn": true,
+      "roleCorrect": true
+    },
+    {
+      "app": "delivery",
+      "role": "driver",
+      "verifiedSignIn": true,
+      "roleCorrect": true
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "at": "2026-12-03T16:15:19.206Z",
+  "checks": [
+    {
+      "name": "Live customer/owner/administrator/driver role boundaries",
+      "status": "PASS"
+    },
+    {
+      "name": "Live restaurant application and administrator approval",
+      "status": "PASS",
+      "shopId": "c05061ae-42cc-401f-91c2-de83c556849e"
+    },
+    {
+      "name": "Owner pickup GPS, hours, menu, price and packed weights configured",
+      "status": "PASS"
+    },
+    {
+      "name": "Isolated motorcycle driver registered, approved and available with fresh synthetic GPS",
+      "status": "PASS",
+      "driverId": "50647149-d245-4129-b644-255c1a5b55a3"
+    }
+  ],
+  "failure": "{\"status\":409,\"data\":{\"error\":\"Road routing is temporarily unavailable; no estimated fee was substituted\"}}"
+}
