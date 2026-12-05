@@ -55,7 +55,7 @@ Physical installation/upgrade and GPS/background behaviour require founder devic
 | R06 | Customer | Menus, prices and quantities | PASS | Authoritative checkout database suite and real-Neon components |
 | R07 | Customer | Cart and checkout without compulsory registration | PASS | Hosted guest checkout, server total, immutable retry and cross-guest isolation checks |
 | R08 | Customer | Collection and delivery options | BLOCKED | Collection verified in component tests; delivery currently fails closed because test access expired |
-| R09 | Customer | GPS location capture | PASS | 13-case browser suite includes customer geolocation capture with emulated GPS; real owner pickup configuration |
+| R09 | Customer | GPS location capture | PASS | 14-case browser suite includes customer geolocation capture with emulated GPS; real owner pickup configuration |
 | R10 | Customer | Automatic package weight | PASS | Hosted quote 1050g including customization; unit tests cover quantities/options/capacity |
 | R11 | Customer | Accurate delivery quotations | FAIL | Last hosted attempt failed before order creation. Immediate TypeError traced to unsupported redirect:error; fixed to manual, but live retest blocked |
 | R12 | Customer | Live order and delivery tracking | BLOCKED | Pending order reads passed; fresh-location guards and UI retry/clear tests passed; moving/completed courier lifecycle awaits live journey |
@@ -90,7 +90,7 @@ Physical installation/upgrade and GPS/background behaviour require founder devic
 | R41 | Android | Preserve premium Kasii design | PASS | Existing premium CSS/photographic meal assets retained; no redesign |
 | R42 | Android | Approved orange-and-black icon | PASS | Pinned source hash and packaged APK pixel equality verified |
 | R43 | Android | Android8.0 and newer compatibility | PENDING PHYSICAL VERIFICATION | Manifest minimum SDK26 and package verification passed; physical device/WebView behaviour untested |
-| R44 | Android | Signed installable private-staging APK | PENDING PHYSICAL VERIFICATION | Release compilation, v2 signature and authenticated download hash passed; actual installation remains untested |
+| R44 | Android | Signed installable private-staging APK | PENDING PHYSICAL VERIFICATION | Version1002 release compilation and v2/v3 signatures passed; new hosted download and physical installation remain unverified |
 | R45 | Android | Stable signing material for updates | PASS | Existing keystore/alias/certificate retained; no replacement key generated |
 
 ## Mandatory beta release gates
@@ -121,7 +121,7 @@ Kasii currently has2pending synthetic orders, zero genuine orders, zero genuine 
 
 - Kasii: https://kasii-food-hub-neon-staging.pages.dev/
 - Konexa: https://konexa-delivery-private-staging.pages.dev/
-- Kasii signed APK: https://kasii-food-hub-neon-staging.pages.dev/downloads/Kasii-Food-Hub-private-staging-1001.apk
+- Kasii signed APK: https://kasii-food-hub-neon-staging.pages.dev/downloads/Kasii-Food-Hub-private-staging-1002.apk
 - Konexa signed APK: https://kasii-food-hub-neon-staging.pages.dev/downloads/Konexa-Delivery-Beta.apk
 
 Downloads require founder Access. Existing artifacts and signing keys were preserved. A version-only Kasii1002 build was necessary to provide a real in-place upgrade candidate over1001; native design/configuration/icon are unchanged. Kasii package `za.co.kasiifoodhub.beta`, version1002, minSDK26, APK SHA256 `d7481e4c91aa37c52c46fd78d22df53128e8497daf064296d2f8b6ecdb086349`. Version1001 remains the baseline. New1002 build/signature/icon checks passed locally; its new authenticated HTTP download has not been retested because the test token expired. Konexa package `za.co.konexadelivery.beta`, version3, minSDK26, APK SHA256 `6c93f0114214ae8ffbce508e6dae5a54d94a4152bcbf8eb73f696b8992e31696`. Original orange/black and blue/orange packaged icon pixels and pinned signatures were verified.

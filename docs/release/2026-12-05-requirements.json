@@ -325,7 +325,7 @@
       "section": "Android",
       "requirement": "Signed installable private-staging APK",
       "status": "PENDING PHYSICAL VERIFICATION",
-      "evidence": "Release compilation, v2 signature and authenticated download hash passed; actual installation remains untested"
+      "evidence": "Version1002 release compilation and v2/v3 signatures passed; new hosted download and physical installation remain unverified"
     },
     {
       "id": "R45",
