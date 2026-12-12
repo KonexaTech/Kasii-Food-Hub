@@ -34,14 +34,14 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/device-wrapper/www"
           cd "$RUNNER_TEMP/device-wrapper"
-          cat > package.json <<'JSON'
-          {"name":"device-qa","version":"1.0.0","private":true,"dependencies":{"@capacitor/core":"7.4.3","@capacitor/android":"7.4.3"},"devDependencies":{"@capacitor/cli":"7.4.3"}}
-          JSON
+          cp "$GITHUB_WORKSPACE/android-staging/package.json" package.json
+          cp "$GITHUB_WORKSPACE/android-staging/package-lock.json" package-lock.json
           cat > capacitor.config.json <<'JSON'
-          {"appId":"za.co.kasiifoodhub.staging","appName":"Kasii Food Hub","webDir":"www","server":{"androidScheme":"https","url":"https://kasii-food-hub-neon-staging.pages.dev/neon-customer.html"}}
+          {"appId":"za.co.kasiifoodhub.staging","appName":"Kasii Food Hub","webDir":"www","server":{"androidScheme":"https","url":"https://kasii-food-hub-neon-staging.pages.dev/neon-customer.html","allowNavigation":["siboniisozulu.cloudflareaccess.com"]}}
           JSON
           printf '%s' '<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body>Private staging requires a network connection. No offline orders are accepted.</body></html>' > www/index.html
-          npm install --ignore-scripts --no-audit --no-fund
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm audit --omit=dev --audit-level=high
           npx --no-install cap add android
           npx --no-install cap sync android
           cd android
@@ -98,6 +98,7 @@ jobs:
           printf '%s\n' "$EXPECTED_SOURCE" > device-artifact/source-commit.txt
           printf '%s\n' 'QA debug build only; physical installation, Access login and live backend NOT VERIFIED. Not for production.' > device-artifact/READ-ME.txt
       - uses: actions/upload-artifact@v4
+        if: github.event.repository.private == true
         with:
           name: Kasii-Food-Hub-Android-API26-staging-${{ github.event.pull_request.head.sha || github.sha }}
           path: device-artifact/
