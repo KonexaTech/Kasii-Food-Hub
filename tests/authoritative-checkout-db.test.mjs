@@ -27,7 +27,7 @@ test('checkout persists server prices and weights, protects stock, rejects repla
   await db.query("INSERT INTO kfh_shops(id,owner_subject,name,area,approved,pickup_lat,pickup_lng,business_hours) VALUES($1,'owner','TEST restaurant','Newcastle',true,-27.75,29.93,$2)",[shop,JSON.stringify(hours)]);
   await db.query("INSERT INTO kfh_menu_items(id,shop_id,name,price_cents,package_weight_grams,stock_quantity,customizations) VALUES($1,$2,'TEST meal',5000,700,3,$3)",[meal,shop,JSON.stringify([{id:'extra',price_cents:500,weight_grams:100,available:true}])]);
   t.mock.method(globalThis,'fetch',async()=>Response.json({code:'Ok',routes:[{distance:3000}],waypoints:[{distance:0},{distance:0}]}));
-  const env={DELIVERY_ROUTING_PROVIDER:'osrm-public-staging',DELIVERY_DISPATCH_ENABLED:'true',DELIVERY_STAGING_TARIFF:await readFile(new URL('../staging/tariff.json',import.meta.url),'utf8')};
+  const env={DELIVERY_SERVICE_URL:'https://delivery.example.test',DELIVERY_ROUTING_PROVIDER:'osrm-public-staging',DELIVERY_DISPATCH_ENABLED:'true',DELIVERY_STAGING_TARIFF:await readFile(new URL('../staging/tariff.json',import.meta.url),'utf8')};
   const call=async(subject,path,body,method='POST')=>{
    await db.exec('SET ROLE kfh_worker');await db.query("SELECT set_config('app.current_subject',$1,false)",[subject]);
    try{const handler=path.startsWith('/api/owner/')?ownerSettings:authoritativeCheckout;const response=await handler(new Request('https://kasii.test'+path,{method,headers:{'content-type':'application/json'},body:body?JSON.stringify(body):undefined}),env,async(_,callback)=>callback(db),subject);return {status:response.status,data:await response.json()};}finally{await db.exec('RESET ROLE');}
