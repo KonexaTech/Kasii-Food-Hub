@@ -1,5 +1,7 @@
 export function privateAccessReady(env,now=Date.now()){
- if(env.DELIVERY_SERVICE_URL!=='https://konexa-delivery-private-staging.pages.dev')return true;
+ let target;try{target=new URL(env.DELIVERY_SERVICE_URL);}catch{return false;}
+ if(target.protocol!=='https:'||target.username||target.password||target.pathname!=='/'||target.search||target.hash)return false;
+ if(target.origin!=='https://konexa-delivery-private-staging.pages.dev')return true;
  const expiry=Date.parse(env.DELIVERY_ACCESS_EXPIRES_AT||'');
  return [env.DELIVERY_CF_ACCESS_CLIENT_ID,env.DELIVERY_CF_ACCESS_CLIENT_SECRET].every(x=>typeof x==='string'&&x.length>=16)&&Number.isFinite(expiry)&&expiry>now+30000;
 }
