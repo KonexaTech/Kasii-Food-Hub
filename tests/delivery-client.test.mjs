@@ -10,3 +10,14 @@ test('private delivery access fails closed before expiry and without either secr
  assert.equal(privateAccessReady(env,now),true);
  for(const patch of [{DELIVERY_CF_ACCESS_CLIENT_ID:''},{DELIVERY_CF_ACCESS_CLIENT_SECRET:''},{DELIVERY_ACCESS_EXPIRES_AT:'invalid'},{DELIVERY_ACCESS_EXPIRES_AT:new Date(now-1).toISOString()}])assert.equal(privateAccessReady({...env,...patch},now),false);
 });
+
+test('canonical private origin cannot bypass Access expiry with a trailing slash or alternate URL spelling',async t=>{
+ let calls=0;t.mock.method(globalThis,'fetch',async()=>{calls++;return Response.json({});});
+ const base={DELIVERY_INTAKE_SECRET:'SYNTHETIC-only-integration-secret-over-32-bytes',DELIVERY_CF_ACCESS_CLIENT_ID:'SYNTHETIC-client-id',DELIVERY_CF_ACCESS_CLIENT_SECRET:'SYNTHETIC-client-secret',DELIVERY_ACCESS_EXPIRES_AT:new Date(Date.now()-60000).toISOString()};
+ for(const url of ['https://konexa-delivery-private-staging.pages.dev/','https://KONEXA-DELIVERY-PRIVATE-STAGING.pages.dev:443/']){
+  assert.equal(privateAccessReady({...base,DELIVERY_SERVICE_URL:url}),false);
+  await assert.rejects(deliveryRequest({...base,DELIVERY_SERVICE_URL:url},'/v1/delivery/jobs','konexa-delivery-v1',{}));
+ }
+ for(const url of ['http://delivery.example.test','https://user:password@delivery.example.test','https://delivery.example.test/unexpected','https://delivery.example.test/?token=example'])assert.equal(privateAccessReady({...base,DELIVERY_SERVICE_URL:url}),false);
+ assert.equal(calls,0,'invalid configuration must not send credentials');
+});
