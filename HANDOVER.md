@@ -19,3 +19,9 @@ Updated 14 December 2026. Application evidence below is pinned to `783650103e563
 3. Preserve the public-repository artifact guard. Use the approved private distribution channel with the owner signer. Independently verify package, certificate, API 26 and fresh install before testing TEST checkout, menu editing, business approval and courier tracking.
 
 Inspect managed cloud connectivity and credential metadata again if settings change. An HTTP 403 from the repository Secrets API prevents metadata readback. Use guarded CI or permitted management-plane checks to distinguish credential absence from authorization and network denial. Record only sanitized outcomes and exact source/run IDs. Do not expose secret values, change production or bypass distribution guards.
+
+## Final blocker sprint
+
+The existing read-only connectivity job now emits a fixed safe GitHub annotation on failure. A no-credential local test verified it reports the missing binding name and exits before any network request. Hosted connectivity and owner-signed distribution still require an actual pass.
+
+[UI control inventory](UI-CONTROLS.tsv) lists source declarations and bindings, with file and line references. It includes legacy markup and dynamic control factories. Counts are source entries, not executed actions. Use the existing browser suites and controlled device checks for runtime role coverage.
