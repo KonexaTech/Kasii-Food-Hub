@@ -7,6 +7,9 @@ Updated 14 December 2026. Application evidence below is pinned to `783650103e563
 - [Marketplace CI](https://github.com/KonexaTech/Kasii-Food-Hub/actions/runs/49015065199) passed. [Android CI](https://github.com/KonexaTech/Kasii-Food-Hub/actions/runs/49015065185) passed APK identity, signature and provenance. The workflow skipped artifact upload on this public repository. A distributable private owner-signed APK is unverified.
 - [Read-only QA credential and restricted DB role check](https://github.com/KonexaTech/Kasii-Food-Hub/actions/runs/49015974820) failed at its connectivity step. Obtain the safe error before changing settings.
 
+- The handover branch updates the Worker toolchain to Wrangler 4.171.0 with ws 8.23.1, resolving GHSA-37g9-w4hg-h9qr. Frozen install, zero-finding audit, Worker dry run and 39 Worker tests passed.
+- Local frontend/root checks passed 87 tests and the build. The same 16 browser scenarios passed at both 390px and 1280px. Install Worker dependencies before the root checks, which import Worker modules.
+
 **Physical-device readiness remains open.** Existing UI automation covers representative journeys. An exhaustive action-by-action audit across all roles and viewports is still pending. Treat build, local fixture, hosted and physical evidence as separate checks.
 
 ## Exact continuation
