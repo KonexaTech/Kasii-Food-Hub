@@ -25,3 +25,7 @@ Inspect managed cloud connectivity and credential metadata again if settings cha
 The existing read-only connectivity job now emits a fixed safe GitHub annotation on failure. A no-credential local test verified it reports the missing binding name and exits before any network request. Hosted connectivity and owner-signed distribution still require an actual pass.
 
 [UI control inventory](UI-CONTROLS.tsv) lists source declarations and bindings, with file and line references. It includes legacy markup and dynamic control factories. Counts are source entries, not executed actions. Use the existing browser suites and controlled device checks for runtime role coverage.
+
+## Verified sprint outcomes
+
+The [read-only QA probe](https://github.com/KonexaTech/Kasii-Food-Hub/actions/runs/49302906795) rejected the existing NEON_DATABASE_URL before attempting network or checking the Cloudflare token. Confirm PostgreSQL URL format, the exact isolated `EXPECTED_NEON_HOST` from worker/wrangler.jsonc (direct or matching pooler) and the existing `kfh_worker` role for database `neondb`. The repository owner must compare these in the approved store and correct only the mismatched repository binding. Do not reuse another app's database credentials or an owner connection. Run the read-only probe again before the approved private signing process.
