@@ -55,8 +55,43 @@ $("signout").onclick=safe(async()=>{if(role==="customer"){await api("/api/guest-
 function bind(id,fn){const el=$(id);if(el)el.onclick=safe(fn)}
 if(role==="customer"){
 bind('continueGuest',async()=>{await api('/api/guest-session','POST',{},true);rememberGuest(true);$('identity').textContent='Guest customer · orders belong to this browser';out('You can order without creating an account. Keep this browser session to track your orders.');});
-bind("loadShops",async()=>{const data=await api("/api/shops","GET",null,true);option($("shop"),data.shops,x=>x.name+" — "+x.area);out(data.shops.length+" approved shops")});
-$("shop").onchange=safe(async()=>{const id=$("shop").value;if(!id)return;const data=await api("/api/shops/"+encodeURIComponent(id)+"/menu","GET",null,true);menu=data.items;marketplaceUi.renderMeals(menu);option($("item"),menu,x=>x.name+" — R"+(x.price_cents/100).toFixed(2));cart=[];requestId=null;$("cart").textContent="Cart empty";out(data.items.length+" menu items")});
+let menuRevision = 0;
+function clearShopMenu() {
+  menuRevision++;
+  menu = [];
+  cart = [];
+  requestId = null;
+  option($("item"), [], item => item.name);
+  $("cart").textContent = "Cart empty";
+  marketplaceUi.renderMeals([]);
+  window.dispatchEvent(new Event("kasii:cart-changed"));
+}
+bind("loadShops", async () => {
+  const data = await api("/api/shops", "GET", null, true);
+  option($("shop"), data.shops, shop => shop.name + " — " + shop.area);
+  clearShopMenu();
+  out(data.shops.length + " approved shops");
+});
+$("shop").onchange = safe(async () => {
+  const id = $("shop").value;
+  clearShopMenu();
+  if (!id) {
+    out("Choose a shop to see its menu.");
+    return;
+  }
+  const revision = menuRevision;
+  out("Loading menu…");
+  try {
+    const data = await api("/api/shops/" + encodeURIComponent(id) + "/menu", "GET", null, true);
+    if (revision !== menuRevision) return;
+    menu = data.items;
+    marketplaceUi.renderMeals(menu);
+    option($("item"), menu, item => item.name + " — R" + (item.price_cents / 100).toFixed(2));
+    out(menu.length ? menu.length + " menu items" : "No menu items are available.");
+  } catch (error) {
+    if (revision === menuRevision) throw error;
+  }
+});
 bind("addCart",async()=>{const item=menu.find(x=>x.id===$("item").value),quantity=Number($("quantity").value);if(!item||!Number.isInteger(quantity)||quantity<1||quantity>50)throw Error("Select a menu item and quantity");const options=Array.from(document.querySelectorAll("[data-meal-option]:checked")).filter(input=>input.dataset.mealOption===item.id).map(input=>input.value).sort();const current=cart.find(x=>x.itemId===item.id);if(current){if(JSON.stringify(current.options||[])!==JSON.stringify(options))throw Error("Clear this meal from the cart before changing its customizations");if(current.quantity+quantity>50)throw Error("Maximum 50 per item");current.quantity+=quantity}else cart.push({itemId:item.id,quantity,options});requestId=null;$("cart").textContent=cart.map(x=>{const m=menu.find(i=>i.id===x.itemId);return m.name+" × "+x.quantity}).join(", ");window.dispatchEvent(new Event("kasii:cart-changed"));out("Added to cart")});
 bind("clearCart",async()=>{cart=[];requestId=null;$("cart").textContent="Cart empty";window.dispatchEvent(new Event("kasii:cart-changed"));out("Cart cleared")});
 const checkoutUi=bindAuthoritativeCheckout({api,out,readOrder:()=>({shopId:$("shop").value,items:cart.length?cart:[{itemId:$("item").value,quantity:Number($("quantity").value)}],customerName:$("customerName").value,customerPhone:$("customerPhone").value,area:$("area").value,fulfillmentType:$("fulfillment").value,deliveryAddress:$("address").value,destination:{lat:Number($("deliveryLat").value),lng:Number($("deliveryLng").value)}}),onOrder:order=>{requestId=null;cart=[];$("cart").textContent="Cart empty";$("orderId").value=order.id;}});
